@@ -1,0 +1,129 @@
+package com.example.ai_interview.auth;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.example.ai_interview.common.BizException;
+import com.example.ai_interview.common.JwtUtil;
+import com.example.ai_interview.market.MarketNoticeService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+
+/**
+ * 注册 / 登录 / 当前用户查询。
+ */
+@Service
+public class AuthService {
+
+    private final UserMapper userMapper;
+    private final JwtUtil jwtUtil;
+    private final BCryptPasswordEncoder encoder;
+    private final MarketNoticeService noticeService;
+
+    public AuthService(UserMapper userMapper, JwtUtil jwtUtil, BCryptPasswordEncoder encoder,
+                       MarketNoticeService noticeService) {
+        this.userMapper = userMapper;
+        this.jwtUtil = jwtUtil;
+        this.encoder = encoder;
+        this.noticeService = noticeService;
+    }
+
+    public UserVO register(RegisterRequest req) {
+        User exist = userMapper.selectOne(
+                Wrappers.<User>lambdaQuery().eq(User::getEmail, req.getEmail().trim().toLowerCase()));
+        if (exist != null) {
+            throw BizException.param("该邮箱已注册");
+        }
+        // 角色解析：仅支持 user（求职者）/ company（企业），非法或空时默认求职者
+        String role = req.getRole() == null ? Roles.USER : req.getRole().trim();
+        if (!Roles.USER.equals(role) && !Roles.COMPANY.equals(role)) {
+            throw BizException.param("角色非法，仅支持 user/company");
+        }
+        User user = new User();
+        user.setEmail(req.getEmail().trim().toLowerCase());
+        user.setPasswordHash(encoder.encode(req.getPassword()));
+        user.setRole(role);
+        if (Roles.COMPANY.equals(role)) {
+            String companyName = req.getCompanyName() == null ? "" : req.getCompanyName().trim();
+            if (companyName.isEmpty()) {
+                throw BizException.param("企业名称不能为空");
+            }
+            user.setCompanyName(companyName);
+            user.setNickname(companyName);
+            user.setAvatarColor("accent");
+            // 新注册企业默认未通过审核：待管理员审核企业资料（含资质证明）后才可发布岗位
+            user.setAuditStatus("pending");
+        } else {
+            user.setNickname(req.getNickname() == null || req.getNickname().isBlank()
+                    ? req.getEmail().split("@")[0] : req.getNickname().trim());
+            user.setAvatarColor("primary");
+        }
+        user.setStatus("active");
+        userMapper.insert(user);
+        // 新注册用户下发默认系统欢迎消息
+        try {
+            noticeService.welcomeForNewUser(user.getId(), role);
+        } catch (Exception ignored) {
+        }
+        return UserVO.from(user);
+    }
+
+    public LoginResult login(LoginRequest req) {
+        User user = userMapper.selectOne(
+                Wrappers.<User>lambdaQuery().eq(User::getEmail, req.getEmail().trim().toLowerCase()));
+        if (user == null || !encoder.matches(req.getPassword(), user.getPasswordHash())) {
+            throw BizException.param("邮箱或密码错误");
+        }
+        if ("banned".equals(user.getStatus())) {
+            throw BizException.forbidden("账号已被封禁，请联系管理员");
+        }
+        if ("deleted".equals(user.getStatus())) {
+            throw BizException.param("该账号已注销，无法登录");
+        }
+        String token = jwtUtil.createToken(user.getId());
+        return new LoginResult(token, UserVO.from(user));
+    }
+
+    public UserVO me(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.unauthorized("用户不存在");
+        }
+        return UserVO.from(user);
+    }
+
+    /**
+     * 注销账号：软删除（status=deleted），保留历史数据便于追溯，
+     * 注销后该账号无法再登录，前端需清除本地登录态。
+     */
+    public void deactivate(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.unauthorized("用户不存在");
+        }
+        if ("deleted".equals(user.getStatus())) {
+            throw BizException.param("该账号已注销");
+        }
+        user.setStatus("deleted");
+        userMapper.updateById(user);
+    }
+
+    /**
+     * 登录成功返回结构：{token, user}
+     */
+    public static class LoginResult {
+        private final String token;
+        private final UserVO user;
+
+        public LoginResult(String token, UserVO user) {
+            this.token = token;
+            this.user = user;
+        }
+
+        public String getToken() {
+            return token;
+        }
+
+        public UserVO getUser() {
+            return user;
+        }
+    }
+}

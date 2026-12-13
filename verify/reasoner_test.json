@@ -1,0 +1,11 @@
+{
+  "model": "deepseek-reasoner",
+  "messages": [
+    {
+      "role": "user",
+      "content": "请给这段回答按五维打分，只输出JSON：{\"scores\":{\"relevance\":{\"score\":4,\"reason\":\"切题\",\"quote\":\"xxx\"},\"structure\":{\"score\":3,\"reason\":\"有序\",\"quote\":\"yyy\"},\"evidence\":{\"score\":5,\"reason\":\"有数据\",\"quote\":\"zzz\"},\"clarity\":{\"score\":4,\"reason\":\"清晰\",\"quote\":\"www\"},\"reflection\":{\"score\":3,\"reason\":\"有总结\",\"quote\":\"vvv\"}},\"total\":4,\"comment\":\"整体良好\"} 问题：介绍一下优化过程 回答：用redis优化，800ms到220ms"
+    }
+  ],
+  "max_tokens": 900,
+  "stream": false
+}

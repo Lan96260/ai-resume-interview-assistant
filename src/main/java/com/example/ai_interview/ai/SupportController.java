@@ -1,0 +1,49 @@
+package com.example.ai_interview.ai;
+
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * AI 客服接口（设置弹窗「我的客服」入口）。
+ * 游客 / 求职者 / 企业 / 管理员均可访问，无需登录即可发起会话。
+ * 首次调用（messages 为空）由 DeepSeek 主动发出问候语，之后携带会话上下文续聊。
+ */
+@RestController
+@RequestMapping("/api/support/chat")
+public class SupportController {
+
+    private static final int MAX_MESSAGES = 20;
+    private static final int MAX_CONTENT_LEN = 4000;
+
+    private final SupportService supportService;
+
+    public SupportController(SupportService supportService) {
+        this.supportService = supportService;
+    }
+
+    /** SSE 流式客服会话：首次打开主动问候，后续携带 messages 上下文续聊 */
+    @PostMapping(produces = "text/event-stream")
+    public SseEmitter chat(@RequestBody(required = false) Map<String, Object> body) {
+        List<?> raw = body == null ? List.of() : (List<?>) body.getOrDefault("messages", List.of());
+        List<SupportMessage> messages = raw.stream()
+                .limit(MAX_MESSAGES)
+                .filter(item -> item instanceof Map)
+                .map(item -> {
+                    Map<?, ?> m = (Map<?, ?>) item;
+                    String role = m.get("role") == null ? "user" : String.valueOf(m.get("role"));
+                    String content = m.get("content") == null ? "" : String.valueOf(m.get("content"));
+                    if (content.length() > MAX_CONTENT_LEN) {
+                        content = content.substring(0, MAX_CONTENT_LEN);
+                    }
+                    return new SupportMessage("user".equals(role) ? "user" : "assistant", content);
+                })
+                .toList();
+        return supportService.chat(messages);
+    }
+}

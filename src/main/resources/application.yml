@@ -1,0 +1,95 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ai-interview
+  web:
+    resources:
+      # 开发期静态资源实时读取 src 源码目录，改完刷新浏览器即生效，无需同步 build 副本（保留默认位置兜底）
+      static-locations: file:./src/main/resources/static/,classpath:/META-INF/resources/,classpath:/resources/,classpath:/static/,classpath:/public/
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:ai_interview}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      timeout: 3000ms
+      connect-timeout: 3000ms
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+# ============ 应用自定义配置 ============
+app:
+  jwt:
+    # 生产必须设置 JWT_SECRET 环境变量（≥32 位随机串），未设置时启动即报错（fail-fast 安全策略）
+    secret: ${JWT_SECRET:}
+    expire-hours: ${JWT_EXPIRE_HOURS:72}
+  # 预置管理员账号：首次启动自动创建（role=admin），可在环境变量中覆盖
+  admin:
+    email: ${ADMIN_EMAIL:admin@aimate.com}
+    password: ${ADMIN_PASSWORD:Admin@2025}
+    nickname: ${ADMIN_NICKNAME:系统管理员}
+  # 阿里云百炼（千问/通义）大模型接入：Key 仅后端持有，用户在前端零配置
+  # 说明：当前为占位配置，接入时填入真实 Key 与模型名即可，前端无需任何改动
+  bailian:
+    api-key: ${BAILIAN_API_KEY:}
+    base-url: ${BAILIAN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    model-chat: ${BAILIAN_MODEL_CHAT:qwen-plus}
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
+  voice:
+    base-url: ${VOICE_SERVICE_URL:http://127.0.0.1:8001}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 20000
+    # 应用启动时自动拉起语音侧车（幂等，仅当端口不可达时执行；设为 false 可关闭）
+    auto-start: ${VOICE_AUTO_START:true}
+    # cosyvoice-v2 配套预置音色（v3.5-flash 已取消系统预置音色，详见阿里云官方音色表）
+    default-voice: ${TTS_VOICE:longxiaochun_v2}
+  deepseek:
+    # Key 仅从环境变量注入，禁止写入本文件（避免版本库泄漏）
+    api-key: ${DEEPSEEK_API_KEY:}
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    model-chat: ${DEEPSEEK_MODEL_CHAT:deepseek-chat}
+    model-reason: ${DEEPSEEK_MODEL_REASON:deepseek-reasoner}
+    # true 时关闭真实 LLM 调用，返回与真实 schema 一致的固定 JSON（断网答辩演示，M5 25 项）
+    mock: ${LLM_MOCK:false}
+
+logging:
+  level:
+    com.example.ai_interview: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

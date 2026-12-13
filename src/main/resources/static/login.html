@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>兼程 · 登录</title>
+<script>try{if(localStorage.getItem('ai_theme')==='dark')document.documentElement.dataset.theme='dark';}catch(e){}</script>
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --panel: #ffffff;
+    --panel2: #f2f6fb;
+    --line: #dfe7f0;
+    --text: #1f2a3d;
+    --muted: #6b7a93;
+    --accent: #2f7cf6;
+    --accent2: #5b9bff;
+    --ok: #17b26a;
+    --warn: #f59e0b;
+    --danger: #e5484d;
+    --green: #17b26a;
+    --orange: #f59e0b;
+    --purple: #8b5cf6;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+    --topbar-bg: rgba(255,255,255,.9);
+    --mask: rgba(31,42,61,.45);
+    color-scheme: light;
+  }
+  /* ===== 深色调：仅更换配色，不改变任何布局 ===== */
+  [data-theme="dark"] {
+    --bg: #0e141d;
+    --panel: #171f2c;
+    --panel2: #202b3c;
+    --line: #2c3a50;
+    --text: #e7edf6;
+    --muted: #8fa2ba;
+    --accent: #4e8dff;
+    --accent2: #7db5ff;
+    --ok: #2fd58f;
+    --warn: #f5b544;
+    --danger: #ff6168;
+    --green: #2fd58f;
+    --orange: #f5b544;
+    --purple: #a78bfa;
+    --cyan: #22c7e8;
+    --pink: #f472b6;
+    --topbar-bg: rgba(23,31,44,.86);
+    --mask: rgba(3,7,15,.66);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+  .stage {
+    width: 100%; max-width: 1440px;
+    display: grid; grid-template-columns: 7fr 3fr; gap: 32px;
+  }
+  .card {
+    border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
+  }
+  /* ===== 左栏 · 品牌区 ===== */
+  .brand-card { padding: 48px; display: flex; flex-direction: column; justify-content: center; }
+  .b-ident { display: flex; align-items: center; gap: 14px; }
+  .b-logo {
+    width: 54px; height: 54px; border-radius: 15px; flex: none; position: relative; overflow: hidden;
+    background: linear-gradient(140deg, #1d5ff2, #0ea5e9);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(29,95,242,.28), inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .b-logo::after {
+    content: ""; position: absolute; top: -12px; right: -12px; width: 32px; height: 32px;
+    border-radius: 50%; background: rgba(255,255,255,.16);
+  }
+  .b-logo svg { width: 32px; height: 32px; position: relative; z-index: 1; filter: drop-shadow(0 1px 1px rgba(15,23,42,.18)); }
+  .b-name { font-size: 28px; font-weight: 800; letter-spacing: .02em; }
+  .b-name em { font-style: normal; color: var(--accent); font-size: 20px; font-weight: 800; letter-spacing: .14em; }
+  .b-title { margin-top: 28px; font-size: 48px; font-weight: 700; line-height: 1.25; letter-spacing: .01em; }
+  .b-title .b-hl { color: var(--accent); }
+  .b-divider { width: 100%; height: 1px; background: var(--line); margin: 32px 0; }
+  .b-desc { font-size: 14px; font-weight: 400; }
+  .b-points { margin-top: 40px; display: flex; gap: 48px; }
+  .b-point {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 400; white-space: nowrap;
+  }
+  .b-point svg { width: 16px; height: 16px; flex: none; color: var(--accent); }
+  /* ===== 右栏 · 登录卡 ===== */
+  .login-card { padding: 40px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+  .seg-row { display: flex; gap: 8px; }
+  .seg {
+    flex: 1; min-width: 0; height: 56px; padding: 0 6px;
+    border: 1.5px solid var(--line); border-radius: 10px;
+    background: var(--panel); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; outline: none; box-shadow: none;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .seg b { font-size: 14px; font-weight: 500; }
+  .seg i { font-style: normal; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .seg:hover { border-color: var(--accent); }
+  .seg.on {
+    border-color: var(--accent); background: rgba(47,124,246,.08);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .seg.on b { color: var(--accent); }
+  .seg.on i { color: var(--accent); }
+  .field { display: grid; gap: 8px; }
+  .field label { font-size: 13px; font-weight: 400; }
+  .field input {
+    height: 44px; border-radius: 10px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); padding: 0 14px;
+    font-size: 13px; font-weight: 400; outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,124,246,.12); }
+  .field input::placeholder { color: var(--muted); }
+  .main-btn {
+    width: 100%; height: 44px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-size: 14px; font-weight: 500; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(47,124,246,.25);
+    transition: opacity .15s;
+  }
+  .main-btn:hover { opacity: .9; }
+  .main-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+  .guest-tip { text-align: center; font-size: 12px; font-weight: 400; }
+  .guest-tip b { color: var(--accent); font-weight: 500; }
+  .guest-btns { display: flex; gap: 8px; }
+  .guest-btn {
+    flex: 1; height: 40px; padding: 0 6px;
+    border: 1.5px dashed var(--line); border-radius: 10px;
+    background: transparent; color: var(--text);
+    font-size: 13px; font-weight: 400; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: border-color .15s, color .15s, background .15s;
+  }
+  .guest-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(47,124,246,.06); }
+  .aux { text-align: center; font-size: 13px; }
+  .aux a { color: var(--accent); text-decoration: none; cursor: pointer; }
+  .aux a:hover { opacity: .8; }
+  .aux-tip { color: var(--muted); font-size: 12px; }
+  .foot-note { text-align: center; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; top: 32px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid var(--accent); color: var(--text);
+    padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 60;
+    box-shadow: 0 6px 24px rgba(31,42,61,.18); animation: fade .2s;
+  }
+  @keyframes fade { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
+  .modal-mask {
+    position: fixed; inset: 0; background: var(--mask); z-index: 40;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; max-width: 460px; width: 100%; max-height: 80vh; overflow: auto; padding: 22px; }
+  .set-lbl { font-size: 11px; color: var(--muted); margin: 14px 0 8px; }
+  .set-grid { display: grid; gap: 8px; }
+  .set-feature {
+    display: flex; align-items: center; gap: 10px; text-align: left;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    color: var(--text); padding: 10px 12px; cursor: pointer; box-shadow: none;
+    transition: border-color .15s, background .15s, opacity .15s;
+  }
+  .set-feature:hover { border-color: var(--accent); background: var(--panel2); }
+  .set-feature.danger { background: var(--panel); border-color: var(--line); }
+  .set-feature.danger:hover { border-color: var(--danger); background: rgba(229,72,77,.06); }
+  .set-feature.danger .sf-ico { background: rgba(229,72,77,.12); color: var(--danger); }
+  .set-feature.danger .sf-txt b { color: var(--danger); }
+  .set-feature.danger .sf-txt i { color: var(--danger); opacity: .75; }
+  .sf-ico { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: var(--panel2); flex: none; }
+  .sf-txt { display: grid; gap: 2px; }
+  .sf-txt b { font-size: 13px; font-weight: 600; }
+  .sf-txt i { font-size: 11px; color: var(--muted); font-style: normal; }
+  @media (max-width: 1024px) {
+    body { align-items: flex-start; justify-content: flex-start; overflow: auto; padding: 24px 16px 40px; }
+    .stage { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 设置弹窗 ============ -->
+<div id="settings-modal" class="modal-mask hidden" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:15px;font-weight:600;">设置</h3>
+      <button type="button" class="set-close" onclick="closeSettings()" style="background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button>
+    </div>
+    <div class="set-lbl">账号操作</div>
+    <div class="set-grid">
+      <button type="button" class="set-feature" onclick="switchAccount()">
+        <span class="sf-ico">🔄</span>
+        <span class="sf-txt"><b>切换账号</b><i>退出当前账号并跳转到登录页</i></span>
+      </button>
+      <button type="button" class="set-feature danger" onclick="deactivateAccount()">
+        <span class="sf-ico">🗑️</span>
+        <span class="sf-txt"><b>注销账号</b><i>永久注销当前账号，注销后无法恢复</i></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ===== 左栏 · 品牌区（五层） ===== -->
+  <section class="card brand-card">
+    <div class="b-ident">
+      <div class="b-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9.6" y="4.2" width="4.8" height="9.6" rx="2.4"></rect>
+          <path d="M8.4 11.2a4.2 4.2 0 0 0 7.2 0"></path>
+          <path d="M12 15v2.4"></path>
+          <path d="M10.1 17.4h3.8"></path>
+          <path d="M18.4 9.4a2.6 2.6 0 0 1 0 3.2"></path>
+          <path d="M20.3 7.6a5.2 5.2 0 0 1 0 6.8"></path>
+          <path d="M4.6 3.1l.52 1.24 1.24.52-1.24.52-.52 1.24-.52-1.24-1.24-.52 1.24-.52z" fill="currentColor" stroke="none"></path>
+        </svg>
+      </div>
+      <span class="b-name">兼程<em> AI</em></span>
+    </div>
+    <h1 class="b-title">用 <span class="b-hl">AI 面试</span><br>先练好每一场应战。</h1>
+    <div class="b-divider"></div>
+    <p class="b-desc">兼程 · AI 简历面试助手，校园岗位 · 企业直招 · 模拟面试，一站式助力求职冲刺</p>
+    <div class="b-points">
+      <div class="b-point">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V5z"></path><path d="M8.5 12l2.5 2.5 4-4"></path></svg>
+        简历优化 · AI 面试
+      </div>
+      <div class="b-point">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4z"></path></svg>
+        岗位 · JD 一键匹配
+      </div>
+      <div class="b-point">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"></path></svg>
+        讨论区 · 公司面经避雷
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 右栏 · 登录卡（七层） ===== -->
+  <section class="card login-card">
+
+    <!-- 层1 · 身份切换 -->
+    <div class="seg-row">
+      <button type="button" class="seg on" data-role="user"><b>我是求职者</b><i>找兼职 找实习</i></button>
+      <button type="button" class="seg" data-role="company"><b>我是企业</b><i>发岗位 招学生</i></button>
+      <button type="button" class="seg" data-role="admin"><b>我是管理员</b><i>平台运营审核</i></button>
+    </div>
+
+    <!-- 层2 · 邮箱 -->
+    <div class="field">
+      <label for="in-mail">邮箱</label>
+      <input type="email" id="in-mail" autocomplete="email" placeholder="请输入邮箱">
+    </div>
+
+    <!-- 层3 · 密码 -->
+    <div class="field">
+      <label for="in-pass">密码</label>
+      <input type="password" id="in-pass" autocomplete="current-password" placeholder="请输入密码">
+    </div>
+
+    <!-- 层4 · 注册附加字段（注册模式且非管理员时显示） -->
+    <div class="field hidden" id="reg-extra">
+      <label for="reg-extra-input" id="reg-extra-label">昵称</label>
+      <input type="text" id="reg-extra-input" placeholder="请输入昵称">
+    </div>
+
+    <!-- 层5 · 登录 / 注册按钮 -->
+    <button type="button" class="main-btn" id="main-btn">登 录</button>
+
+    <!-- 层5.5 · 游客快捷入口 -->
+    <div class="guest-tip"><b>游客模式</b> · 无需账号，先逛一逛</div>
+    <div class="guest-btns">
+      <button type="button" class="guest-btn" onclick="enterGuest('user')">👤 求职者游客</button>
+      <button type="button" class="guest-btn" onclick="enterGuest('company')">🏢 企业游客</button>
+    </div>
+
+    <!-- 层6 · 辅助链接 -->
+    <div class="aux" id="aux"><span id="aux-txt"></span></div>
+
+    <!-- 层7 · 底部小字 -->
+    <p class="foot-note">兼程 · 一站式兼职实习招聘平台</p>
+  </section>
+
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* ================= 工具 ================= */
+const $ = (id) => document.getElementById(id);
+const BASE = '/api';
+let toastTimer = null;
+function toast(msg, ms = 2400) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+
+async function api(path, options = {}) {
+  const headers = {};
+  if (options.body) headers['Content-Type'] = 'application/json';
+  try { const t = localStorage.getItem('ai_token'); if (t) headers['Authorization'] = 'Bearer ' + t; } catch (e) { /* ignore */ }
+  const resp = await fetch(BASE + path, { ...options, headers });
+  if (!resp.ok) {
+    let msg = resp.statusText;
+    try { const j = await resp.json(); if (j && j.message) msg = j.message; } catch (e) { /* ignore */ }
+    throw new Error(msg);
+  }
+  const ct = resp.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) return resp;
+  const j = await resp.json();
+  if (j.code !== 0) throw new Error(j.message || '请求失败');
+  return j.data;
+}
+
+/* ================= 状态 ================= */
+let role = 'user';          // user | company | admin
+let mode = 'login';         // login | register
+
+/* ================= 渲染 ================= */
+function renderMode() {
+  const isCompany = role === 'company';
+  const canReg = role !== 'admin';
+  const isReg = mode === 'register';
+
+  /* 层4 · 注册附加字段 */
+  $('reg-extra').classList.toggle('hidden', !(isReg && canReg));
+  if (isReg && canReg) {
+    $('reg-extra-label').textContent = isCompany ? '企业名称' : '昵称';
+    $('reg-extra-input').placeholder = isCompany ? '请输入企业名称' : '请输入昵称';
+  }
+
+  /* 层5 · 主按钮 */
+  $('main-btn').textContent = isReg ? '注 册' : '登 录';
+
+  /* 层6 · 辅助链接 */
+  const aux = $('aux-txt');
+  if (!canReg) {
+    aux.className = 'aux-tip';
+    aux.textContent = '管理员账号由平台开通，如已开通请直接登录';
+  } else if (!isReg) {
+    aux.className = 'aux';
+    aux.innerHTML = '还没有账号？<a id="switch-link" href="javascript:void 0">立即注册</a>';
+    $('switch-link').addEventListener('click', () => { mode = 'register'; renderMode(); });
+  } else {
+    aux.className = 'aux';
+    aux.innerHTML = '已有账号？<a id="switch-link" href="javascript:void 0">直接登录</a>';
+    $('switch-link').addEventListener('click', () => { mode = 'login'; renderMode(); });
+  }
+}
+
+/* ================= 身份切换 ================= */
+document.querySelectorAll('.seg').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (mode === 'register' && role !== btn.dataset.role) {
+      mode = 'login';
+    }
+    role = btn.dataset.role;
+    document.querySelectorAll('.seg').forEach((b) => b.classList.toggle('on', b === btn));
+    $('main-btn').disabled = false;
+    renderMode();
+  });
+});
+
+/* ================= 认证 ================= */
+async function doLogin(email, password) {
+  const d = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+  try { localStorage.setItem('ai_token', d.token); } catch (e) { /* ignore */ }
+  location.href = 'forum.html';
+}
+
+async function doSubmit() {
+  const email = $('in-mail').value.trim();
+  const password = $('in-pass').value;
+  if (!email || !password) { toast('请输入邮箱和密码'); return; }
+  const btn = $('main-btn');
+  btn.disabled = true;
+  try {
+    if (mode === 'register') {
+      if (role === 'admin') { toast('管理员不支持自助注册'); btn.disabled = false; return; }
+      const isCompany = role === 'company';
+      const extra = $('reg-extra-input').value.trim();
+      if (isCompany && !extra) { toast('请填写企业名称'); btn.disabled = false; return; }
+      if (!isCompany && !extra) { toast('请填写昵称'); btn.disabled = false; return; }
+      const nickname = isCompany ? '' : extra;
+      const companyName = isCompany ? extra : '';
+      await api('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, nickname, role, companyName })
+      });
+    }
+    await doLogin(email, password);
+  } catch (e) {
+    toast((mode === 'register' ? '注册失败：' : '登录失败：') + e.message);
+    btn.disabled = false;
+  }
+}
+
+/* ================= 事件绑定 ================= */
+$('main-btn').addEventListener('click', doSubmit);
+['in-mail', 'in-pass', 'reg-extra-input'].forEach((id) => {
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') doSubmit(); });
+});
+
+/* ================= 游客入口 ================= */
+function enterGuest(role) {
+  try {
+    localStorage.removeItem('ai_token');
+    localStorage.setItem('forum_guest_role', role === 'company' ? 'company' : 'user');
+  } catch (e) { /* ignore */ }
+  location.href = 'forum.html';
+}
+
+/* ================= 设置 ================= */
+function openSettings() {
+  $('settings-modal').classList.remove('hidden');
+}
+function closeSettings() {
+  $('settings-modal').classList.add('hidden');
+}
+function switchAccount() {
+  try {
+    localStorage.removeItem('ai_token');
+    localStorage.removeItem('forum_guest_role');
+  } catch (e) { /* ignore */ }
+  closeSettings();
+  toast('已退出当前账号');
+  setTimeout(() => location.reload(), 500);
+}
+async function deactivateAccount() {
+  let hasToken = false;
+  try { hasToken = !!localStorage.getItem('ai_token'); } catch (e) { /* ignore */ }
+  if (!hasToken) { toast('当前未登录，无需注销'); return; }
+  if (!confirm('确定要注销当前账号吗？账号将无法再登录，该操作不可恢复。')) return;
+  try {
+    await api('/auth/deactivate', { method: 'POST' });
+  } catch (e) {
+    toast('注销失败：' + e.message);
+    return;
+  }
+  try {
+    localStorage.removeItem('ai_token');
+    localStorage.removeItem('forum_guest_role');
+  } catch (e) { /* ignore */ }
+  closeSettings();
+  toast('账号已注销，感谢使用');
+  setTimeout(() => location.reload(), 800);
+}
+
+renderMode();
+</script>
+</body>
+</html>
