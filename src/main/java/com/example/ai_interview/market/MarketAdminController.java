@@ -64,6 +64,12 @@ public class MarketAdminController {
         return Result.ok(adminService.userAction(id, action));
     }
 
+    /** 管理员重置用户密码：设定新密码，用户使用新密码登录。 */
+    @PostMapping("/users/{id}/reset-password")
+    public Result<UserVO> resetPassword(@PathVariable Long id, @RequestBody ResetPasswordRequest req) {
+        return Result.ok(adminService.resetPassword(id, req));
+    }
+
     /** 岗位详情（管理员，供下架/举报审核预览）。 */
     @GetMapping("/jobs/{id}")
     public Result<JobVO> jobDetail(@PathVariable Long id) {

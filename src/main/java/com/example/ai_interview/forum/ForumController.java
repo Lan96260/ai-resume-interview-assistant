@@ -65,6 +65,13 @@ public class ForumController {
         return Result.ok(forumService.listMine(page, size, keyword));
     }
 
+    /** 删除自己发布的帖子（软删除 status=deleted，仅作者本人）。 */
+    @DeleteMapping("/posts/{id}")
+    public Result<Void> deleteMyPost(@PathVariable Long id) {
+        forumService.deleteMyPost(id);
+        return Result.ok();
+    }
+
     /** 收藏（幂等，可重复发）。 */
     @PutMapping("/posts/{id}/favorite")
     public Result<Void> favorite(@PathVariable Long id) {

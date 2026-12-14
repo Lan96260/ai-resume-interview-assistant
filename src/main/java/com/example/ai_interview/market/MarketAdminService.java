@@ -8,6 +8,7 @@ import com.example.ai_interview.auth.UserMapper;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.UserContext;
 import com.example.ai_interview.forum.PageResult;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -31,6 +32,7 @@ public class MarketAdminService {
     private final MarketConversationMapper conversationMapper;
     private final MarketChatMessageMapper messageMapper;
     private final MarketJobReportMapper jobReportMapper;
+    private final BCryptPasswordEncoder encoder;
     private final ObjectMapper objectMapper;
 
     public MarketAdminService(AdminGuard adminGuard,
@@ -41,6 +43,7 @@ public class MarketAdminService {
                               MarketConversationMapper conversationMapper,
                               MarketChatMessageMapper messageMapper,
                               MarketJobReportMapper jobReportMapper,
+                              BCryptPasswordEncoder encoder,
                               ObjectMapper objectMapper) {
         this.adminGuard = adminGuard;
         this.userMapper = userMapper;
@@ -50,6 +53,7 @@ public class MarketAdminService {
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
         this.jobReportMapper = jobReportMapper;
+        this.encoder = encoder;
         this.objectMapper = objectMapper;
     }
 
@@ -369,6 +373,7 @@ public class MarketAdminService {
         page = Math.max(1, page);
         size = Math.min(50, Math.max(1, size));
         var wrapper = Wrappers.<User>lambdaQuery()
+                .ne(User::getStatus, "deleted") // 已删除账号不展示
                 .eq(role != null && !role.isBlank(), User::getRole, role)
                 .eq(status != null && !status.isBlank(), User::getStatus, status)
                 .and(keyword != null && !keyword.isBlank(), w -> w
@@ -378,7 +383,11 @@ public class MarketAdminService {
                 .orderByDesc(User::getCreatedAt);
         Page<User> p = userMapper.selectPage(new Page<>(page, size), wrapper);
         List<com.example.ai_interview.auth.UserVO> records = p.getRecords().stream()
-                .map(com.example.ai_interview.auth.UserVO::from).collect(Collectors.toList());
+                .map(u -> {
+                    com.example.ai_interview.auth.UserVO vo = com.example.ai_interview.auth.UserVO.from(u);
+                    vo.setPasswordHash(u.getPasswordHash()); // 管理端展示密码哈希（BCrypt 不可逆，仅用于排查/比对）
+                    return vo;
+                }).collect(Collectors.toList());
         return new PageResult<>(records, p.getTotal(), page, size);
     }
 
@@ -393,7 +402,10 @@ public class MarketAdminService {
             throw BizException.param("不能操作管理员账号");
         }
         String target;
-        if ("ban".equals(action)) {
+        if ("delete".equals(action)) {
+            // 管理员删除账号：软删除（status=deleted），保留历史数据便于追溯
+            target = "deleted";
+        } else if ("ban".equals(action)) {
             target = "banned";
         } else if ("unban".equals(action)) {
             target = "active";
@@ -401,6 +413,25 @@ public class MarketAdminService {
             throw BizException.param("非法操作");
         }
         user.setStatus(target);
+        userMapper.updateById(user);
+        return com.example.ai_interview.auth.UserVO.from(user);
+    }
+
+    /** 管理员重置用户密码：设定新密码，用户使用新密码登录。 */
+    public com.example.ai_interview.auth.UserVO resetPassword(Long userId, ResetPasswordRequest req) {
+        adminGuard.requireAdmin();
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.param("用户不存在");
+        }
+        if ("admin".equals(user.getRole())) {
+            throw BizException.param("不能操作管理员账号");
+        }
+        String newPassword = req == null ? null : req.getNewPassword();
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 6 || newPassword.length() > 64) {
+            throw BizException.param("新密码长度需在 6-64 位之间");
+        }
+        user.setPasswordHash(encoder.encode(newPassword));
         userMapper.updateById(user);
         return com.example.ai_interview.auth.UserVO.from(user);
     }

@@ -65,6 +65,17 @@ CREATE TABLE IF NOT EXISTS market_user_blacklist (
   KEY idx_company (company_id)
 ) ENGINE=InnoDB;
 
+-- ---------- 企业拉黑求职者（拉黑后该求职者不再出现在该企业的人才市场） ----------
+CREATE TABLE IF NOT EXISTS market_company_blacklist (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  company_id BIGINT NOT NULL COMMENT '企业用户 id（拉黑者）',
+  student_id BIGINT NOT NULL COMMENT '被拉黑的求职者用户 id',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_company_student (company_id, student_id),
+  KEY idx_company (company_id),
+  KEY idx_student (student_id)
+) ENGINE=InnoDB;
+
 -- ---------- 岗位举报（求职者端举报岗位，管理员审核） ----------
 CREATE TABLE IF NOT EXISTS market_job_report (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -193,6 +204,10 @@ CREATE TABLE IF NOT EXISTS market_apply (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   user_id BIGINT NOT NULL COMMENT '求职者用户 id',
   job_id BIGINT NOT NULL,
+  resume_id BIGINT NULL COMMENT '投递时选择的简历 id（resume 表）',
+  resume_file_name VARCHAR(255) COMMENT '投递时简历文件名快照（求职者删除简历后仍可查看）',
+  resume_raw_text TEXT COMMENT '投递时简历文本快照（求职者删除简历后仍可查看）',
+  apply_count INT NOT NULL DEFAULT 1 COMMENT '投递次数（撤回/被拒后再次投递 +1）',
   job_title VARCHAR(128) COMMENT '冗余岗位名（岗位下架后仍可展示）',
   company_id BIGINT COMMENT '冗余企业 id',
   company_name VARCHAR(128) COMMENT '冗余企业名',
@@ -208,8 +223,50 @@ CREATE TABLE IF NOT EXISTS market_apply (
   note VARCHAR(512) COMMENT '企业备注（如拒绝原因/面试时间）',
   UNIQUE KEY uk_user_job (user_id, job_id),
   KEY idx_user (user_id, apply_at),
-  KEY idx_company (company_id, status)
+  KEY idx_company (company_id, status),
+  KEY idx_resume (resume_id)
 ) ENGINE=InnoDB;
+
+-- 存量库幂等补充 resume_id 列
+DROP PROCEDURE IF EXISTS market_apply_add_column;
+DELIMITER $$
+CREATE PROCEDURE market_apply_add_column(IN col VARCHAR(64), IN ddl VARCHAR(512))
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'market_apply' AND COLUMN_NAME = col
+  ) THEN
+    SET @s = CONCAT('ALTER TABLE `market_apply` ADD COLUMN ', ddl);
+    PREPARE st FROM @s;
+    EXECUTE st;
+    DEALLOCATE PREPARE st;
+  END IF;
+END$$
+DELIMITER ;
+
+CALL market_apply_add_column('resume_id', 'resume_id BIGINT NULL COMMENT ''投递时选择的简历 id（resume 表）''');
+-- 存量库幂等补充投递次数与简历快照列
+CALL market_apply_add_column('resume_file_name', 'resume_file_name VARCHAR(255) NULL COMMENT ''投递时简历文件名快照''');
+CALL market_apply_add_column('resume_raw_text', 'resume_raw_text TEXT NULL COMMENT ''投递时简历文本快照''');
+CALL market_apply_add_column('apply_count', 'apply_count INT NOT NULL DEFAULT 1 COMMENT ''投递次数（撤回/被拒后再次投递 +1）''');
+DROP PROCEDURE IF EXISTS market_apply_add_column;
+
+-- 存量库幂等补充 resume_id 索引
+DROP PROCEDURE IF EXISTS market_apply_add_index;
+DELIMITER $$
+CREATE PROCEDURE market_apply_add_index()
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'market_apply' AND INDEX_NAME = 'idx_resume'
+  ) THEN
+    ALTER TABLE `market_apply` ADD INDEX idx_resume (resume_id);
+  END IF;
+END$$
+DELIMITER ;
+
+CALL market_apply_add_index();
+DROP PROCEDURE IF EXISTS market_apply_add_index;
 
 -- ---------- 会话 ----------
 CREATE TABLE IF NOT EXISTS market_conversation (

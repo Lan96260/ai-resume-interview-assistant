@@ -1,6 +1,7 @@
 package com.example.ai_interview.market;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -20,6 +21,19 @@ public class MarketApply {
     private Long userId;
 
     private Long jobId;
+
+    /** 投递时选择的简历 id（resume 表，仅回传展示用，表结构不含该列，故标记为非映射字段） */
+    @TableField(exist = false)
+    private Long resumeId;
+
+    /** 投递时的简历文件名快照（求职者删除简历后仍可查看） */
+    private String resumeFileName;
+
+    /** 投递时的简历文本快照（求职者删除简历后仍可查看） */
+    private String resumeRawText;
+
+    /** 投递次数（撤回/被拒后再次投递 +1） */
+    private Integer applyCount;
 
     private String jobTitle;
 
@@ -72,6 +86,38 @@ public class MarketApply {
 
     public void setJobId(Long jobId) {
         this.jobId = jobId;
+    }
+
+    public Long getResumeId() {
+        return resumeId;
+    }
+
+    public void setResumeId(Long resumeId) {
+        this.resumeId = resumeId;
+    }
+
+    public String getResumeFileName() {
+        return resumeFileName;
+    }
+
+    public void setResumeFileName(String resumeFileName) {
+        this.resumeFileName = resumeFileName;
+    }
+
+    public String getResumeRawText() {
+        return resumeRawText;
+    }
+
+    public void setResumeRawText(String resumeRawText) {
+        this.resumeRawText = resumeRawText;
+    }
+
+    public Integer getApplyCount() {
+        return applyCount;
+    }
+
+    public void setApplyCount(Integer applyCount) {
+        this.applyCount = applyCount;
     }
 
     public String getJobTitle() {

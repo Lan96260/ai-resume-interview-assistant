@@ -195,14 +195,40 @@
     </div>
     <div class="set-lbl">账号操作</div>
     <div class="set-grid">
+      <button type="button" id="um-acct" class="set-feature" onclick="openAcctModal()">
+        <span class="sf-ico">🔒</span>
+        <span class="sf-txt"><b>账号安全</b><i>修改登录邮箱与密码</i></span>
+      </button>
       <button type="button" class="set-feature" onclick="switchAccount()">
         <span class="sf-ico">🔄</span>
         <span class="sf-txt"><b>切换账号</b><i>退出当前账号并跳转到登录页</i></span>
       </button>
-      <button type="button" class="set-feature danger" onclick="deactivateAccount()">
+      <button type="button" id="um-delete" class="set-feature danger" onclick="deactivateAccount()">
         <span class="sf-ico">🗑️</span>
         <span class="sf-txt"><b>注销账号</b><i>永久注销当前账号，注销后无法恢复</i></span>
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 账号安全弹窗（修改邮箱 / 密码） ============ -->
+<div id="acct-modal" class="modal-mask hidden" onclick="if(event.target===this)closeAcctModal()">
+  <div class="modal">
+    <div class="row" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:15px;font-weight:600;">账号安全</h3>
+      <button type="button" class="set-close" onclick="closeAcctModal()" style="background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 12px;font-size:12px;cursor:pointer;">关闭</button>
+    </div>
+    <div class="set-lbl">修改邮箱</div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <input id="acct-new-email" type="email" placeholder="新邮箱" style="flex:1;min-width:110px;">
+      <input id="acct-email-pass" type="password" placeholder="当前密码" style="flex:1;min-width:110px;">
+      <button type="button" class="set-close" onclick="submitEmailChange()" style="background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;">保存</button>
+    </div>
+    <div class="set-lbl">修改密码</div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input id="acct-old-pass" type="password" placeholder="当前密码" style="flex:1;min-width:110px;">
+      <input id="acct-new-pass" type="password" placeholder="新密码（6-64位）" style="flex:1;min-width:110px;">
+      <button type="button" class="set-close" onclick="submitPasswordChange()" style="background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;">保存</button>
     </div>
   </div>
 </div>
@@ -309,7 +335,7 @@ function toast(msg, ms = 2400) {
 async function api(path, options = {}) {
   const headers = {};
   if (options.body) headers['Content-Type'] = 'application/json';
-  try { const t = localStorage.getItem('ai_token'); if (t) headers['Authorization'] = 'Bearer ' + t; } catch (e) { /* ignore */ }
+  try { const t = sessionStorage.getItem('ai_token'); if (t) headers['Authorization'] = 'Bearer ' + t; } catch (e) { /* ignore */ }
   const resp = await fetch(BASE + path, { ...options, headers });
   if (!resp.ok) {
     let msg = resp.statusText;
@@ -375,7 +401,8 @@ document.querySelectorAll('.seg').forEach((btn) => {
 /* ================= 认证 ================= */
 async function doLogin(email, password) {
   const d = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-  try { localStorage.setItem('ai_token', d.token); } catch (e) { /* ignore */ }
+  try { sessionStorage.setItem('ai_token', d.token); } catch (e) { /* ignore */ }
+  try { sessionStorage.removeItem('forum_view'); } catch (e) { /* ignore */ }
   location.href = 'forum.html';
 }
 
@@ -415,8 +442,8 @@ $('main-btn').addEventListener('click', doSubmit);
 /* ================= 游客入口 ================= */
 function enterGuest(role) {
   try {
-    localStorage.removeItem('ai_token');
-    localStorage.setItem('forum_guest_role', role === 'company' ? 'company' : 'user');
+    sessionStorage.removeItem('ai_token');
+    sessionStorage.setItem('forum_guest_role', role === 'company' ? 'company' : 'user');
   } catch (e) { /* ignore */ }
   location.href = 'forum.html';
 }
@@ -424,14 +451,62 @@ function enterGuest(role) {
 /* ================= 设置 ================= */
 function openSettings() {
   $('settings-modal').classList.remove('hidden');
+  const delBtn = $('um-delete');
+  const acctBtn = $('um-acct');
+  let hasToken = false;
+  try { hasToken = !!sessionStorage.getItem('ai_token'); } catch (e) { /* ignore */ }
+  if (delBtn) delBtn.classList.toggle('hidden', !hasToken);
+  if (acctBtn) acctBtn.classList.toggle('hidden', !hasToken);
 }
 function closeSettings() {
   $('settings-modal').classList.add('hidden');
 }
+/* ===== 账号安全：修改邮箱 / 密码 ===== */
+function openAcctModal() {
+  let hasToken = false;
+  try { hasToken = !!sessionStorage.getItem('ai_token'); } catch (e) { /* ignore */ }
+  if (!hasToken) { toast('登录后可在账号安全中修改邮箱或密码'); return; }
+  closeSettings();
+  ['acct-new-email', 'acct-email-pass', 'acct-old-pass', 'acct-new-pass'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  $('acct-modal').classList.remove('hidden');
+}
+function closeAcctModal() {
+  $('acct-modal').classList.add('hidden');
+}
+async function submitEmailChange() {
+  const input = document.getElementById('acct-new-email');
+  const pass = document.getElementById('acct-email-pass');
+  const newEmail = input ? input.value.trim() : '';
+  const password = pass ? pass.value : '';
+  if (!/\S+@\S+\.\S+/.test(newEmail)) { toast('请输入正确的邮箱地址'); return; }
+  if (!password) { toast('请输入当前登录密码'); return; }
+  try {
+    await api('/auth/email', { method: 'POST', body: JSON.stringify({ newEmail, password }) });
+    closeAcctModal();
+    toast('邮箱修改成功');
+  } catch (e) { toast(e.message); }
+}
+async function submitPasswordChange() {
+  const oldIn = document.getElementById('acct-old-pass');
+  const newIn = document.getElementById('acct-new-pass');
+  const oldPassword = oldIn ? oldIn.value : '';
+  const newPassword = newIn ? newIn.value : '';
+  if (!oldPassword) { toast('请输入当前密码'); return; }
+  if (newPassword.length < 6 || newPassword.length > 64) { toast('新密码长度需在 6-64 之间'); return; }
+  try {
+    await api('/auth/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
+    closeAcctModal();
+    toast('密码修改成功，请使用新密码重新登录');
+    setTimeout(() => { try { sessionStorage.removeItem('ai_token'); } catch (e) { /* ignore */ } location.reload(); }, 800);
+  } catch (e) { toast(e.message); }
+}
 function switchAccount() {
   try {
-    localStorage.removeItem('ai_token');
-    localStorage.removeItem('forum_guest_role');
+    sessionStorage.removeItem('ai_token');
+    sessionStorage.removeItem('forum_guest_role');
   } catch (e) { /* ignore */ }
   closeSettings();
   toast('已退出当前账号');
@@ -439,7 +514,7 @@ function switchAccount() {
 }
 async function deactivateAccount() {
   let hasToken = false;
-  try { hasToken = !!localStorage.getItem('ai_token'); } catch (e) { /* ignore */ }
+  try { hasToken = !!sessionStorage.getItem('ai_token'); } catch (e) { /* ignore */ }
   if (!hasToken) { toast('当前未登录，无需注销'); return; }
   if (!confirm('确定要注销当前账号吗？账号将无法再登录，该操作不可恢复。')) return;
   try {
@@ -449,8 +524,8 @@ async function deactivateAccount() {
     return;
   }
   try {
-    localStorage.removeItem('ai_token');
-    localStorage.removeItem('forum_guest_role');
+    sessionStorage.removeItem('ai_token');
+    sessionStorage.removeItem('forum_guest_role');
   } catch (e) { /* ignore */ }
   closeSettings();
   toast('账号已注销，感谢使用');

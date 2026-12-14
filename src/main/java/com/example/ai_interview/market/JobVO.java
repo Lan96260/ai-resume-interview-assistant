@@ -42,6 +42,8 @@ public class JobVO {
     private boolean followed;
     /** 当前登录用户是否已投递该岗位 */
     private boolean applied;
+    /** 当前登录用户最近一次投递的状态（submitted/viewed/interview_invited/hired/rejected/withdrawn；未投递为 null） */
+    private String appliedStatus;
 
     public Long getId() {
         return id;
@@ -273,5 +275,13 @@ public class JobVO {
 
     public void setApplied(boolean applied) {
         this.applied = applied;
+    }
+
+    public String getAppliedStatus() {
+        return appliedStatus;
+    }
+
+    public void setAppliedStatus(String appliedStatus) {
+        this.appliedStatus = appliedStatus;
     }
 }

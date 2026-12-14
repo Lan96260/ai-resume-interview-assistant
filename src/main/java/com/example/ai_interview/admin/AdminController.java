@@ -18,6 +18,7 @@ import com.example.ai_interview.forum.ForumPost;
 import com.example.ai_interview.forum.ForumPostMapper;
 import com.example.ai_interview.forum.ForumReport;
 import com.example.ai_interview.forum.ForumReportMapper;
+import com.example.ai_interview.forum.ForumService;
 import com.example.ai_interview.forum.PageResult;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,6 +62,7 @@ public class AdminController {
     private final AiCallLogMapper callLogMapper;
     private final SiteVisitLogMapper siteVisitLogMapper;
     private final SystemPerfService systemPerfService;
+    private final ForumService forumService;
 
     public AdminController(AdminGuard adminGuard,
                            ForumPostMapper postMapper,
@@ -70,7 +72,8 @@ public class AdminController {
                            CompanyMapper companyMapper,
                            AiCallLogMapper callLogMapper,
                            SiteVisitLogMapper siteVisitLogMapper,
-                           SystemPerfService systemPerfService) {
+                           SystemPerfService systemPerfService,
+                           ForumService forumService) {
         this.adminGuard = adminGuard;
         this.postMapper = postMapper;
         this.reportMapper = reportMapper;
@@ -80,6 +83,7 @@ public class AdminController {
         this.callLogMapper = callLogMapper;
         this.siteVisitLogMapper = siteVisitLogMapper;
         this.systemPerfService = systemPerfService;
+        this.forumService = forumService;
     }
 
     // ---------- 汇总看板 ----------
@@ -289,6 +293,15 @@ public class AdminController {
             throw BizException.param("处理操作非法，仅支持 handled/dismissed");
         }
         reportMapper.updateById(r);
+        return Result.ok();
+    }
+
+    /** 处理举报（前端统一入口）：action=ok（举报通过，被举报内容下架）| ignore（举报不通过，reason 为告知举报方的理由）；无论通过与否均向举报方与被举报方发送系统消息。 */
+    @PostMapping("/reports/{id}/action")
+    public Result<Void> reportAction(@PathVariable Long id,
+                                     @RequestParam String action,
+                                     @RequestParam(required = false) String reason) {
+        forumService.adminReportAction(id, action, reason);
         return Result.ok();
     }
 

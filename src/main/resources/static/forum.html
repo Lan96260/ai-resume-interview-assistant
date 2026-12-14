@@ -256,6 +256,8 @@
   .pill.active { color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; font-weight: 600; }
   .pill:hover { border-color: var(--accent); }
   .pill .x { margin-left: 6px; color: inherit; font-weight: 700; }
+  #mkc-industry-pills { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 8px; }
+  #mkc-industry-pills .pill { text-align: center; padding: 4px 6px; white-space: nowrap; }
   .post-card {
     background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
     padding: 14px 16px; cursor: pointer; transition: border-color .15s;
@@ -345,7 +347,7 @@
   input.wide, select.wide { width: 100%; }
 
   /* ===== 求职市场模块 ===== */
-  .logo { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 17px; flex: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .logo { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fff; font-weight: 700; flex: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
   .logo.sm { width: 30px; height: 30px; border-radius: 8px; font-size: 13px; }
   .rt-low { background: rgba(23,178,106,.14); color: var(--ok); }
   .rt-medium { background: rgba(245,158,11,.16); color: var(--warn); }
@@ -383,14 +385,29 @@
   @media (max-width: 560px) { .perf-grid { grid-template-columns: 1fr; } }
   .chat-layout { display: grid; grid-template-columns: 280px 1fr; gap: 12px; align-items: stretch; }
   @media (max-width: 720px) { .chat-layout { grid-template-columns: 1fr; } }
-  .conv-list { display: grid; gap: 8px; align-content: start; max-height: 62vh; overflow: auto; }
-  .conv-item { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); }
+  .chat-side-list { display: grid; gap: 8px; align-content: start; }
+  .conv-item { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); }
   .conv-item:hover { border-color: var(--accent); }
   .conv-item.on { border-color: var(--accent); background: var(--panel2); }
   .conv-item .der { flex: 1; min-width: 0; }
-  .conv-item .nm { font-size: 13px; font-weight: 600; }
+  .conv-item .nm { font-size: 13px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .conv-item .last { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv-item .sub { font-size: 10px; color: var(--muted); }
+  .admin-logo { background: var(--green) !important; box-shadow: 0 0 0 3px rgba(16,163,127,.14); }
+  .conv-item.official.is-admin { border-color: rgba(16,163,127,.55); background: var(--panel); }
+  .conv-item.official.is-admin.on { border-color: var(--accent); background: var(--panel2); }
   .unread { background: var(--danger); color: #fff; font-size: 10px; line-height: 1; border-radius: 999px; padding: 3px 6px; font-weight: 700; }
+  /* ===== 系统消息：按日期分组、长条状排列 ===== */
+  .sys-group { display: grid; gap: 6px; }
+  .sys-group-date { font-size: 11px; color: var(--muted); text-align: center; padding: 6px 0 2px; display: flex; align-items: center; gap: 10px; }
+  .sys-group-date::before, .sys-group-date::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .sys-msg { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; transition: border-color .15s; }
+  .sys-msg:hover { border-color: rgba(16,163,127,.5); }
+  .sys-msg-tag { font-size: 11px; font-weight: 700; color: var(--accent); background: rgba(16,163,127,.12); padding: 2px 8px; border-radius: 999px; flex: none; }
+  .sys-msg-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex: none; }
+  .sys-msg-time { font-size: 11px; color: var(--muted); flex: none; }
+  .sys-msg-body { flex: 1; min-width: 0; font-size: 13px; line-height: 1.6; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+  .chat-layout.sys-only { grid-template-columns: 1fr; }
   .chat-main { display: flex; flex-direction: column; height: 62vh; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
   .chat-head { padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .chat-body { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
@@ -519,6 +536,7 @@
         <div class="nav-sub-item" data-view="cjobs" onclick="switchView('cjobs')">岗位管理</div>
         <div class="nav-sub-item" data-view="ccandidates" onclick="switchView('ccandidates')">候选人管理</div>
         <div class="nav-sub-item" data-view="cfav" onclick="switchView('cfav')">我的收藏</div>
+        <div class="nav-sub-item" data-view="cblacklist" onclick="switchView('cblacklist')">黑名单管理</div>
         <div class="nav-sub-item" data-view="chat" onclick="switchView('chat')">我的消息</div>
       </div>
     </div>
@@ -675,7 +693,7 @@
   <section id="view-mine" class="hidden">
     <div class="card">
       <h2>我发布的</h2>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">展示你所有已发布 / 待审核 / 被驳回的帖子动态。</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">展示你所有已发布 / 待审核 / 被驳回 / 已下架的帖子动态（已删除的不再展示）。</div>
       <div class="row" style="gap:6px;margin-bottom:10px;">
         <input id="mine-kw" type="text" placeholder="搜索我发布的帖子（标题/内容，至少 2 个字）"
                style="flex:1;min-width:0;" onkeydown="if(event.key==='Enter')mineSearch()">
@@ -799,9 +817,8 @@
       <div class="card me-target" id="me-sec-resume">
         <h2>我的简历</h2>
         <div id="me-resumes"></div>
-        <div style="margin-top:12px;">
+        <div style="display:none;">
           <input type="file" id="resume-file" accept=".pdf,.docx" class="hidden" onchange="uploadResume(event)">
-          <button class="ghost sm" onclick="$('resume-file').click()">📄 上传简历（PDF / Word）</button>
         </div>
       </div>
     </div>
@@ -977,7 +994,7 @@
 
   <!-- ============ 我的消息视图 ============ -->
   <section id="view-chat" class="hidden">
-    <div class="chat-layout">
+    <div class="chat-layout" id="mk-chat-layout">
       <div class="card" style="padding:14px;">
         <div class="detail-head" style="margin-bottom:8px;">
           <h2 style="margin:0;font-size:13px;">会话列表</h2>
@@ -987,9 +1004,9 @@
             <span class="pill" data-ctab="sys" onclick="mkChatTab('sys')">系统</span>
           </div>
         </div>
-        <input id="mk-chat-kw" type="text" placeholder="🔍 搜索与谁对话（Enter 搜索）" style="width:100%;padding:7px 10px;margin-bottom:8px;" value="" onkeydown="if(event.key==='Enter')mkChatSearch()">
+        <input id="mk-chat-kw" type="text" placeholder="🔍 搜索" style="width:100%;padding:7px 10px;margin-bottom:8px;" value="" onkeydown="if(event.key==='Enter')mkChatSearch()">
         <div id="mk-conv-pane">
-          <div id="mk-conv-list" style="display:grid; gap:8px;"></div>
+          <div id="mk-conv-list" class="chat-side-list"></div>
           <div class="empty hidden" id="mk-conv-empty"><span>暂无会话</span></div>
         </div>
         <div id="mk-official-pane" class="hidden">
@@ -997,11 +1014,12 @@
           <div class="empty hidden" id="mk-official-empty"><span>暂无官方会话</span></div>
         </div>
         <div id="mk-sys-pane" class="hidden">
-          <div id="mk-sys-list" style="display:grid; gap:8px;"></div>
+          <div id="mk-sys-list" class="chat-side-list" style="gap:14px;"></div>
           <div class="empty hidden" id="mk-sys-empty"><span>暂无系统消息</span></div>
+          <div style="text-align:center;margin-top:10px;" class="hidden" id="mk-sys-more-wrap"><button class="ghost sm" onclick="mkSysMore()">加载更多</button></div>
         </div>
       </div>
-      <div class="chat-main">
+      <div class="chat-main" id="mk-chat-main">
         <div class="chat-head">
           <span id="mk-chat-title">选择一个会话</span>
           <span id="mk-chat-official-tag" class="st-tag hidden" style="background:rgba(16,163,127,.12);color:var(--ok);">🛡 官方</span>
@@ -1203,6 +1221,30 @@
     </div>
   </section>
 
+  <!-- ============ 企业黑名单管理（被本企业拉黑的求职者，支持批量移出） ============ -->
+  <section id="view-cblacklist" class="hidden">
+    <div class="card">
+      <div class="detail-head">
+        <h2 style="margin:0;">黑名单管理</h2>
+        <span style="font-size:12px;color:var(--muted);margin-left:10px;margin-right:auto;">被拉黑的求职者不再出现在本企业的人才市场中</span>
+        <button class="sm" id="mk-cbl-remove-all" onclick="mkRemoveBlacklist()">🚫 批量移出黑名单</button>
+      </div>
+      <div class="row" style="gap:6px;margin-top:10px;" id="mk-cbl-tools">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="mk-cbl-check-all" onclick="mkCblToggleAll(this.checked)"> 全选当前页
+        </label>
+        <span class="pill" id="mk-cbl-count" style="margin-left:auto;">已选 0</span>
+      </div>
+      <div id="mk-cbl-list" class="job-grid" style="margin-top:10px;"></div>
+      <div class="empty hidden" id="mk-cbl-empty"><span>黑名单为空，人才市场中的求职者可在详情中「加入黑名单」</span></div>
+      <div class="pagination" style="margin-top:10px;">
+        <button class="ghost sm" onclick="mkCblPage(-1)">‹</button>
+        <span id="mk-cbl-page-info">第 1 页</span>
+        <button class="ghost sm" onclick="mkCblPage(1)">›</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 用户管理（管理员 · 管理中心二级） ============ -->
   <section id="view-ausers" class="hidden">
     <div class="card">
@@ -1296,7 +1338,7 @@
       <div class="detail-head">
         <h2 style="margin:0;">性能看板 · 系统运行指标</h2>
         <div class="row" style="gap:10px;margin-left:auto;">
-          <span id="mk-aperf-update" style="font-size:12px;color:var(--muted);">最后更新 --:--:-- · 自动刷新 5 秒</span>
+          <span id="mk-aperf-update" style="font-size:12px;color:var(--muted);">最后更新 --:--:-- · 自动刷新 1 秒</span>
           <span style="font-size:12px;color:var(--muted);cursor:help;" onmousemove="mkAperfHwTip(event)" onmouseleave="chartTipHide()">🖥 硬件信息</span>
           <button class="ghost sm" onclick="renderPerfDashboard()">↻ 刷新</button>
         </div>
@@ -1343,13 +1385,15 @@
       <div class="modal">
         <div class="detail-head">
           <span class="back-link" onclick="closeDetail()">← 返回列表</span>
-          <button id="d-fav-btn" class="ghost sm" onclick="toggleDetailFav()">☆ 收藏</button>
-          <button id="d-offline-btn" class="ghost sm danger hidden" onclick="adminOfflinePost()">下架</button>
+          <div class="row" style="gap:6px;margin-left:auto;">
+            <button id="d-fav-btn" class="ghost sm" onclick="toggleDetailFav()">☆ 收藏</button>
+            <button id="d-report-btn" class="ghost sm danger hidden" onclick="openReport()">举报</button>
+            <button id="d-offline-btn" class="ghost sm danger hidden" onclick="adminOfflinePost()">下架</button>
+          </div>
         </div>
         <div id="detail-body"></div>
         <div class="detail-head" style="margin-top:16px;">
           <h3 style="margin:0;">评论（单层）</h3>
-          <button class="ghost sm" onclick="openReport()">举报</button>
         </div>
         <div id="comment-list"></div>
         <div class="row" style="margin-top:10px;">
@@ -1460,14 +1504,43 @@
           <span class="sf-ico">🎧</span>
           <span class="sf-txt"><b>我的客服</b><i>AI 智能客服在线解答疑难</i></span>
         </button>
+        <button type="button" class="set-feature" id="um-acct" onclick="openAcctModal()">
+          <span class="sf-ico">🔒</span>
+          <span class="sf-txt"><b>账号安全</b><i>修改登录邮箱与密码</i></span>
+        </button>
         <button type="button" class="set-feature" onclick="switchAccount()">
           <span class="sf-ico">🔄</span>
           <span class="sf-txt"><b>切换账号</b><i>退出当前账号并跳转到登录页</i></span>
         </button>
-        <button type="button" class="set-feature danger" onclick="deactivateAccount()">
+        <button type="button" class="set-feature danger" id="um-delete" onclick="deactivateAccount()">
           <span class="sf-ico">🗑️</span>
           <span class="sf-txt"><b>注销账号</b><i>永久注销当前账号，注销后无法恢复</i></span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 账号安全弹窗（修改邮箱 / 密码） ============ -->
+  <div id="acct-modal" class="modal-mask hidden" onclick="if(event.target===this)closeAcctModal()">
+    <div class="modal" style="max-width:460px;">
+      <div class="detail-head" style="margin-bottom:12px;">
+        <h3 style="margin:0;">账号安全</h3>
+        <button class="ghost sm" onclick="closeAcctModal()">关闭</button>
+      </div>
+
+      <div class="set-lbl">修改邮箱</div>
+      <div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+        <input id="acct-old-email" type="email" placeholder="旧邮箱（当前登录邮箱，用于验证）" autocomplete="off" spellcheck="false" style="flex:1;min-width:120px;">
+        <input id="acct-new-email" type="email" placeholder="新邮箱" autocomplete="off" spellcheck="false" style="flex:1;min-width:120px;">
+        <button class="sm" onclick="submitEmailChange()">保存</button>
+      </div>
+
+      <div class="set-lbl">修改密码</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;">
+        <input id="acct-old-pass" type="password" placeholder="当前密码" style="flex:1;min-width:120px;">
+        <input id="acct-new-pass" type="password" placeholder="新密码（6-64位）" style="flex:1;min-width:120px;">
+        <input id="acct-new-pass-confirm" type="password" placeholder="确认新密码" style="flex:1;min-width:120px;">
+        <button class="sm" onclick="submitPasswordChange()">保存</button>
       </div>
     </div>
   </div>
@@ -1546,6 +1619,30 @@
     </div>
   </div>
 
+  <!-- ============ 选择简历投递弹窗（岗位市场） ============ -->
+  <div id="mk-apply-resume-modal" class="modal-mask hidden">
+    <div class="modal">
+      <h3>选择投递简历</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">投递「<span id="mk-apply-job-name">该岗位</span>」需要使用一份简历，企业可查看你投递时选择的简历内容。没有满意简历也可先取消去「我的简历」上传。</p>
+      <select id="mk-apply-resume-sel" class="wide"></select>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button class="ghost sm" onclick="mkApplyCancel()">取消</button>
+        <button class="sm" onclick="mkApplyConfirm()">📮 确认投递</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 候选人简历查看弹窗（企业端） ============ -->
+  <div id="mk-cand-resume-modal" class="modal-mask hidden">
+    <div class="modal modal-wide" style="max-height:88vh;display:flex;flex-direction:column;">
+      <div class="detail-head" style="margin-bottom:12px;">
+        <span class="back-link" onclick="mkCandResumeClose()">← 返回</span>
+        <h3 style="margin:0;" id="mk-cand-resume-title">候选人简历</h3>
+      </div>
+      <div id="mk-cand-resume-body" class="detail-content" style="flex:1;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;">（暂无内容）</div>
+    </div>
+  </div>
+
   <!-- ============ 面试会话详情弹窗 ============ -->
   <div id="sess-det-modal" class="modal-mask hidden">
     <div class="modal modal-wide">
@@ -1586,7 +1683,7 @@
             <input id="mkj-smax" type="number" min="0" placeholder="最高薪资" style="flex:1;">
             <select id="mkj-unit" class="wide" style="flex:1;">
               <option value="/时">/时</option>
-              <option value="/天">
+              <option value="/天">/天</option>
               <option value="/月">/月</option>
               <option value="/单">/单</option>
             </select>
@@ -1639,7 +1736,7 @@
 /* ================= 工具 ================= */
 const $ = (id) => document.getElementById(id);
 const BASE = '/api';
-let token = localStorage.getItem('ai_token') || '';
+let token = sessionStorage.getItem('ai_token') || '';
 let toastTimer = null;
 function toast(msg, ms = 2400) {
   const t = $('toast');
@@ -1655,13 +1752,20 @@ async function api(path, options = {}) {
   const resp = await fetch(BASE + path, { ...options, headers });
   if (!resp.ok) {
     let msg = resp.statusText;
-    try { const j = await resp.json(); if (j && j.message) msg = j.message; } catch (e) { /* ignore */ }
-    throw new Error(msg);
+    let code = 0;
+    try { const j = await resp.json(); if (j && j.message) msg = j.message; if (j && j.code) code = j.code; } catch (e) { /* ignore */ }
+    const err = new Error(msg);
+    err.code = code;
+    throw err;
   }
   const ct = resp.headers.get('content-type') || '';
   if (!ct.includes('application/json')) return resp;
   const j = await resp.json();
-  if (j.code !== 0) throw new Error(j.message || '请求失败');
+  if (j.code !== 0) {
+    const err = new Error(j.message || '请求失败');
+    err.code = j.code;
+    throw err;
+  }
   return j.data;
 }
 function esc(s) {
@@ -1926,10 +2030,10 @@ function mhOpenHistory(id) {
 
 /* ================= 视图切换 ================= */
 const VIEWS = ['list', 'post', 'mine', 'fav', 'me', 'market', 'applies', 'sessions', 'chat', 'match',
-  'talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav',
+  'talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav', 'cblacklist',
   'ausers', 'aaudits', 'aforum', 'adashboard', 'aperf', 'stats'];
 function switchView(v) {
-  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav'];
+  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav', 'cblacklist'];
   const adminOnly = ['ausers', 'aaudits', 'aforum', 'adashboard', 'aperf', 'stats'];
   if (v === 'fav' && !token) { needLogin('请先登录后查看我的收藏'); return; }
   if (v === 'match' && !token) { needLogin('请先登录后使用匹配度分析'); return; }
@@ -1965,11 +2069,13 @@ function switchView(v) {
   if (v === 'cjobs') mkInitCjobs();
   if (v === 'ccandidates') mkInitCcandidates();
   if (v === 'cfav') mkInitCfav();
+  if (v === 'cblacklist') mkInitCblacklist();
   if (v === 'ausers') mkInitAusers();
   if (v === 'aaudits') mkInitAaudits();
   if (v === 'aforum') mkInitAforum();
   if (v === 'adashboard') mkInitAdashboard();
   if (v === 'aperf') mkInitAperf();
+  try { sessionStorage.setItem('forum_view', v); } catch (e) { /* ignore */ }
 }
 let currentTag = '';
 function filterTag(t) {
@@ -2050,8 +2156,8 @@ async function persistCities() {
       });
     } catch (e) { toast('保存城市失败：' + e.message); }
   } else {
-    // 未登录：存 localStorage，登录后合并上传（13.3 节）
-    localStorage.setItem('forum_guest_cities', JSON.stringify(cityNames()));
+    // 未登录：存 sessionStorage，登录后合并上传（13.3 节）
+    sessionStorage.setItem('forum_guest_cities', JSON.stringify(cityNames()));
   }
   renderCityPills();
 }
@@ -2197,7 +2303,10 @@ function renderPosts(records, total) {
       <div class="post-foot">
         <span style="font-size:11px;color:var(--muted);">${esc(p.jobTitle || '')}</span>
         <span style="font-size:11px;color:var(--muted);">🏢 ${esc(p.companyName || '未绑定公司')}</span>
-        <button class="fav-btn ${p.favorited ? 'on' : ''}" title="收藏" onclick="event.stopPropagation();toggleFav(${p.id},this)">${p.favorited ? '★' : '☆'}</button>
+        <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+          ${mkRole() === 'admin' ? `<button class="ghost sm" style="color:var(--danger,#e5484d);" title="管理员下架" onclick="event.stopPropagation();adminOfflinePost(${p.id})">下架</button>` : ''}
+          <button class="fav-btn ${p.favorited ? 'on' : ''}" title="收藏" onclick="event.stopPropagation();toggleFav(${p.id},this)">${p.favorited ? '★' : '☆'}</button>
+        </div>
       </div>
     </div>`).join('');
 }
@@ -2218,6 +2327,11 @@ function toggleFav(postId, el) {
     .catch(e => toast(e.message));
 }
 let curDetailId = null;
+let curDetailStatus = '';
+function postStatusLabel(s) {
+  const map = { published: '已发布', pending: '审核中', auditing: '审核中', rejected: '已被驳回', offline: '已下架' };
+  return map[s] || s;
+}
 async function openDetail(id) {
   curDetailId = id;
   try {
@@ -2237,11 +2351,13 @@ async function openDetail(id) {
         <span>🕐 ${fmtTime(d.createdAt)}</span>
         <span>💬 ${d.commentCount || 0} · 👍 ${d.likeCount || 0}</span>
       </div>
-      ${d.status !== 'published' ? `<p style="color:var(--warn);font-size:12px;">该帖当前状态：${esc(d.status)}${d.auditReason ? '（' + esc(d.auditReason) + '）' : ''}</p>` : ''}
+      ${d.status !== 'published' ? `<p style="color:var(--warn);font-size:12px;">该帖当前状态：${esc(postStatusLabel(d.status))}${d.auditReason ? '（' + esc(d.auditReason) + '）' : ''}</p>` : ''}
       <div class="detail-content">${esc(d.content)}</div>`;
     const favBtn = $('d-fav-btn');
     favBtn.className = 'ghost sm ' + (d.favorited ? 'on' : '');
     favBtn.textContent = d.favorited ? '★ 已收藏' : '☆ 收藏';
+    curDetailStatus = d.status;
+    $('d-report-btn').classList.toggle('hidden', d.status !== 'published');
     $('d-offline-btn').classList.toggle('hidden', mkRole() !== 'admin');
     document.title = d.title || '帖子详情';
     $('detail-layer').classList.remove('hidden');
@@ -2302,21 +2418,24 @@ async function toggleDetailFav() {
     toast(isOn ? '已取消收藏' : '已收藏');
   } catch (e) { toast(e.message); }
 }
-function adminOfflinePost() {
-  if (mkRole() !== 'admin' || !curDetailId) return;
+function adminOfflinePost(postId) {
+  if (mkRole() !== 'admin') return;
+  const id = postId || curDetailId;
+  if (!id) return;
   const reason = prompt('请输入下架原因（该原因会展示给用户）：', '管理员下架');
   if (reason === null) return;
-  api('/forum/admin/posts/' + curDetailId + '/offline?reason=' + encodeURIComponent(reason.trim() || '管理员下架'), { method: 'POST' })
+  api('/forum/admin/posts/' + id + '/offline?reason=' + encodeURIComponent(reason.trim() || '管理员下架'), { method: 'POST' })
     .then(() => {
       toast('帖子已下架');
       lastLoaded = '';
-      closeDetail();
+      if (curDetailId === id) closeDetail();
       loadPosts();
     })
     .catch(e => toast(e.message));
 }
 function openReport() {
   if (!token) { needLogin('举报需要登录'); return; }
+  if (curDetailStatus !== 'published') { toast('该帖子当前状态不可举报'); return; }
   $('report-detail').value = '';
   $('report-modal').classList.remove('hidden');
 }
@@ -2349,6 +2468,7 @@ function postStatusBadge(p) {
   if (p.status === 'published') return `<span class="pill" style="color:var(--ok,#2eb872);">✓ 发布成功</span>`;
   if (p.status === 'pending') return `<span class="pill" style="color:var(--warn,#f59e0b);">⏳ 待审核</span>`;
   if (p.status === 'rejected') return `<span class="pill" style="color:var(--danger,#e5484d);">✕ 被驳回</span>`;
+  if (p.status === 'offline') return `<span class="pill" style="color:var(--warn,#f59e0b);">⛔ 已下架</span>`;
   if (p.status === 'deleted') return `<span class="pill" style="color:var(--muted);">🗑 已删除</span>`;
   return `<span class="pill">${esc(p.status || '未知')}</span>`;
 }
@@ -2386,12 +2506,27 @@ async function loadMyPosts() {
           ${p.status === 'pending' && p.auditReason ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">ℹ ${esc(p.auditReason)}</div>` : ''}
           <div class="post-foot">
             <span></span>
-            <button class="ghost sm" onclick="openDetail(${p.id})">查看详情</button>
+            <div style="display:flex;gap:8px;margin-left:auto;align-items:center;">
+              <button class="ghost sm" onclick="openDetail(${p.id})">查看详情</button>
+              ${p.status !== 'deleted' ? `<button class="ghost sm" style="color:var(--danger,#e5484d);" onclick="deleteMyPost(${p.id})">删除</button>` : ''}
+            </div>
           </div>
         </div>`).join('')
       : '';
   } catch (e) {
     box.innerHTML = `<div class="empty"><span>加载失败：${esc(e.message)}</span><button class="ghost sm" onclick="loadMyPosts()">重试</button></div>`;
+  }
+}
+async function deleteMyPost(postId) {
+  if (!token) { needLogin('删除帖子需要登录'); return; }
+  if (!confirm('确定要删除这条帖子吗？删除后其他用户将无法看到，该操作不可恢复。')) return;
+  try {
+    await api('/forum/posts/' + postId, { method: 'DELETE' });
+    toast('帖子已删除');
+    lastLoaded = '';
+    loadMyPosts();
+  } catch (e) {
+    toast('删除失败：' + (e.message || e));
   }
 }
 function minePagePrev() { if (minePage > 1) { minePage--; loadMyPosts(); } }
@@ -2674,7 +2809,10 @@ async function loadMe() {
     const resumes = await api('/resumes');
     meResumes = resumes;
     rs.innerHTML = resumes.length
-      ? resumes.map(r => `
+      ? '<div class="row" style="justify-content:flex-start;gap:6px;margin-bottom:10px;">'
+        + '<button class="ghost sm" onclick="$(\'resume-file\').click()">📄 上传简历</button>'
+        + '</div>'
+        + resumes.map(r => `
         <div class="post-card" style="cursor:pointer;" onclick="openResumeModal(${r.id})">
           <div class="meta">
             <span>简历 #<b>${r.id}</b></span>
@@ -3295,8 +3433,8 @@ async function loadReports() {
       ${r.targetSnippet ? `<div style="font-size:12px;color:var(--muted);"><span class="hint">内容：</span>${esc(r.targetSnippet)}</div>` : ''}
       ${r.detail ? `<div style="font-size:12px;color:var(--muted);"><span class="hint">补充说明：</span>${esc(r.detail)}</div>` : ''}
       <div class="row" style="justify-content:flex-end;">
-        <button class="sm" onclick="handleReport(${r.id},'handled')">✅ 已处理</button>
-        <button class="ghost sm" onclick="handleReport(${r.id},'dismissed')">🙈 忽略</button>
+        <button class="sm" onclick="handleReport(${r.id},'ok')">✅ 举报通过</button>
+        <button class="ghost sm danger" onclick="handleReport(${r.id},'ignore')">🚫 举报不通过</button>
       </div>
     </div>`).join('') +
     `<div class="pagination" style="margin-top:6px;">
@@ -3318,9 +3456,17 @@ async function reviewPost(id, action, reason) {
   } catch (e) { toast('操作失败：' + e.message); }
 }
 async function handleReport(id, action) {
+  let reason = '';
+  if (action === 'ignore') {
+    const input = prompt('请输入举报不通过的理由（将告知举报方）：');
+    if (input == null) return;
+    reason = input.trim();
+    if (!reason) { toast('请填写举报不通过的理由'); return; }
+  }
   try {
-    await api('/admin/reports/' + id + '/handle', { method: 'POST', body: JSON.stringify({ action }) });
-    toast(action === 'handled' ? '举报已标记处理' : '举报已忽略');
+    const qs = reason ? '&reason=' + encodeURIComponent(reason) : '';
+    await api('/admin/reports/' + id + '/action?action=' + action + qs, { method: 'POST' });
+    toast(action === 'ok' ? '举报通过，内容已下架' : '举报不通过，内容继续保留');
     adminPage.report = 1;
     loadReports();
   } catch (e) { toast('操作失败：' + e.message); }
@@ -3376,9 +3522,11 @@ async function doLogin() {
   try {
     const d = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
     token = d.token;
-    localStorage.setItem('ai_token', token);
+    sessionStorage.setItem('ai_token', token);
     $('login-modal').classList.add('hidden');
     afterAuth();
+    switchView('market');
+    toast('登录成功');
   } catch (e) { toast('登录失败：' + e.message); }
 }
 async function doRegister() {
@@ -3400,22 +3548,20 @@ async function doRegister() {
 function afterAuth() {
   renderUserArea();
   updateBellBadge(0);
-  const guest = JSON.parse(localStorage.getItem('forum_guest_cities') || '[]');
+  const guest = JSON.parse(sessionStorage.getItem('forum_guest_cities') || '[]');
   if (guest.length) {
     // 登录后合并本地上传，去重截断到 5
     const merged = [...new Set(guest)].slice(0, 5);
     api('/user/cities', { method: 'PUT', body: JSON.stringify(merged) })
       .then(() => initCities())
       .catch(() => initCities());
-    localStorage.removeItem('forum_guest_cities');
+    sessionStorage.removeItem('forum_guest_cities');
   } else {
     initCities();
   }
   loadPosts();
   bindLoginState();
   loadMeProfile();
-  mkRefreshCurrent();
-  toast('登录成功');
 }
 function mkRefreshCurrent() {
   const cur = VIEWS.find(v => !$('view-' + v).classList.contains('hidden'));
@@ -3427,6 +3573,7 @@ function mkRefreshCurrent() {
   if (cur === 'cjobs') mkInitCjobs();
   if (cur === 'ccandidates') mkInitCcandidates();
   if (cur === 'cfav') mkInitCfav();
+  if (cur === 'cblacklist') mkInitCblacklist();
   if (cur === 'ausers') mkInitAusers();
   if (cur === 'aaudits') mkInitAaudits();
   if (cur === 'aforum') mkInitAforum();
@@ -3436,8 +3583,8 @@ function mkRefreshCurrent() {
 function doLogout() {
   token = '';
   meUser = null;
-  localStorage.removeItem('ai_token');
-  localStorage.removeItem('forum_guest_role');
+  sessionStorage.removeItem('ai_token');
+  sessionStorage.removeItem('forum_guest_role');
   closeUserMenu();
   closeSettings();
   location.href = 'login.html';
@@ -3445,7 +3592,7 @@ function doLogout() {
 function switchAccount() {
   token = '';
   meUser = null;
-  localStorage.removeItem('ai_token');
+  sessionStorage.removeItem('ai_token');
   closeSettings();
   closeUserMenu();
   location.href = 'login.html';
@@ -3457,8 +3604,8 @@ async function deactivateAccount() {
     await api('/auth/deactivate', { method: 'POST' });
     token = '';
     meUser = null;
-    localStorage.removeItem('ai_token');
-    localStorage.removeItem('forum_guest_role');
+    sessionStorage.removeItem('ai_token');
+    sessionStorage.removeItem('forum_guest_role');
     closeSettings();
     closeUserMenu();
     toast('账号已注销，感谢使用');
@@ -3477,19 +3624,13 @@ async function uploadResume(evt) {
   if (!token) { needLogin('请先登录后再上传简历'); return; }
   const fd = new FormData();
   fd.append('file', file);
-  const btn = $('resume-file').nextElementSibling;
-  const oldText = btn.textContent;
-  btn.textContent = '上传中…';
-  btn.disabled = true;
+  toast('正在上传简历…');
   try {
     const d = await api('/resumes/upload', { method: 'POST', body: fd });
     toast('上传成功：' + file.name + '（已解析，可进入面试页使用）');
     await loadMeProfile();
   } catch (e) {
     toast('上传失败：' + e.message);
-  } finally {
-    btn.textContent = oldText;
-    btn.disabled = false;
   }
 }
 async function loadMeProfile() {
@@ -3497,7 +3638,20 @@ async function loadMeProfile() {
     meUser = await api('/auth/me');
     applyRoleUI();
     renderUserArea();
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    // 账号已被管理员删除 / 封禁，或 token 失效：清除登录态并回到登录页
+    if (token && e.code === 40100) {
+      const isDeleted = (e.message || '').indexOf('删除') >= 0;
+      token = '';
+      meUser = null;
+      sessionStorage.removeItem('ai_token');
+      sessionStorage.removeItem('forum_guest_role');
+      if (isDeleted) {
+        alert('您的账号已被管理员删除，如有疑问请联系系统管理员');
+      }
+      location.href = 'login.html';
+    }
+  }
 }
 
 /* ================= 求职市场（岗位撮合闭环） ================= */
@@ -3539,6 +3693,7 @@ let mkTalentOnly = false;
 let mkCurrentCandidate = null;
 let mkInviteStudentId = null;
 let mkCfavTabSel = 'post';
+let mkCblPg = 1;
 let mkCompanyAuditPg = 1;
 let mkCompanyAuditLoaded = false;
 
@@ -3546,7 +3701,7 @@ function mkRole() {
   if (meUser) return meUser.role;
   // 游客模式：按登录页所选角色（企业游客/求职者游客）同步对应端界面
   try {
-    const gr = localStorage.getItem('forum_guest_role');
+    const gr = sessionStorage.getItem('forum_guest_role');
     if (gr === 'company' || gr === 'user') return gr;
   } catch (e) { /* ignore */ }
   return null;
@@ -3718,10 +3873,13 @@ function mkRenderJobActions(j) {
   const box = $('mk-det-actions');
   if (!box) return;
   const btns = [];
-  if (mkRole() === 'user') {
+  const role = mkRole();
+  if (role === 'user' || role === 'company') {
     btns.push(`<button class="ghost sm" onclick="mkToggleFav(${j.id})">${j.favorited ? '★ 已收藏' : '☆ 收藏'}</button>`);
+  }
+  if (role === 'user') {
     btns.push(`<button class="ghost sm" style="color:var(--danger);border-color:var(--danger);" onclick="mkOpenJobReport(${j.id})">🚩 举报</button>`);
-  } else if (mkRole() === 'admin') {
+  } else if (role === 'admin') {
     btns.push(`<button class="ghost sm" style="color:var(--danger);border-color:var(--danger);" onclick="mkAdminOfflineJob(${j.id})">⛔ 下架岗位</button>`);
   }
   box.innerHTML = btns.join('');
@@ -3732,10 +3890,13 @@ function mkRenderJobDetail(j) {
   const hasReq = (j.requirements || []).length;
   const actions = [];
   if (isUser && j.status === 'published') {
-    actions.push(`<button class="sm" id="mkApplyBtn" ${j.applied ? 'disabled' : ''} onclick="mkApply(${j.id})">${j.applied ? '✅ 已投递' : '📮 立即投递'}</button>`);
-    actions.push(`<button class="ghost sm" onclick="mkChatWithCompany(${j.companyId}, ${j.applied})">💬 和企业聊聊</button>`);
-  } else if (token && mkRole() === 'company' && j.companyId && String(meUser.id) !== String(j.companyId)) {
-    actions.push(`<button class="ghost sm" onclick="mkChatWithCompany(${j.companyId}, true)">💬 沟通</button>`);
+    // 被拒（rejected）显示「再次投递」；已撤回（withdrawn）恢复「立即投递」；其余投递状态视为「已投递」不可重复投递
+    const reApply = j.appliedStatus === 'rejected';
+    const appliedDisabled = !!j.applied && !reApply;
+    const appliedTxt = reApply ? '🚀 再次投递' : (j.applied ? '✅ 已投递' : '📮 立即投递');
+    const applyStyle = reApply ? 'background:transparent;border:1px solid var(--accent,#2f7cf6);color:var(--accent,#2f7cf6);box-shadow:none;' : '';
+    actions.push(`<button class="sm" id="mkApplyBtn" ${appliedDisabled ? 'disabled' : ''} style="${applyStyle}" onclick="mkApply(${j.id})">${appliedTxt}</button>`);
+    actions.push(`<button class="ghost sm" onclick="mkChatWithCompany(${j.companyId}, ${appliedDisabled})">💬 和企业聊聊</button>`);
   }
   $('mk-det-body').innerHTML = `
     <div class="detail-head" style="margin-bottom:12px;">
@@ -3871,13 +4032,52 @@ async function mkToggleFollow(cid, reloadList) {
     if (reloadList) mkReloadFollow();
   } catch (e) { toast(e.message); }
 }
+let mkApplyJobId = null;
 async function mkApply(jobId) {
   if (!token) { needLogin('登录后即可投递岗位'); return; }
+  // 拉取简历列表，弹出下拉选择确定投递简历
+  let resumes = [];
   try {
-    await api('/market/applies', { method: 'POST', body: JSON.stringify({ jobId }) });
+    resumes = await api('/resumes');
+  } catch (e) { toast('简历列表获取失败，请稍后再试'); return; }
+  if (!resumes.length) {
+    toast('请先上传一份简历，再投递岗位');
+    switchView('me');
+    return;
+  }
+  mkApplyJobId = jobId;
+  const jn = $('mk-apply-job-name');
+  if (jn) {
+    const t = await mkJobTitleOf(jobId);
+    jn.textContent = t || '该岗位';
+  }
+  $('mk-apply-resume-sel').innerHTML = resumes.map(r => {
+    const tag = r.fileName ? `📄 ${esc(r.fileName)}` : `📄 简历 #${r.id}`;
+    return `<option value="${r.id}">${tag}</option>`;
+  }).join('');
+  mkOpenModal('mk-apply-resume-modal');
+}
+async function mkJobTitleOf(jobId) {
+  try {
+    if (mkJobCardCache[jobId]) return mkJobCardCache[jobId].title;
+    const job = await api('/market/jobs/' + jobId);
+    if (job) mkJobCardCache[jobId] = job;
+    return job ? job.title : null;
+  } catch (e) { return null; }
+}
+function mkApplyCancel() { mkCloseModal('mk-apply-resume-modal'); }
+async function mkApplyConfirm() {
+  const sel = $('mk-apply-resume-sel');
+  const resumeId = Number(sel.value);
+  const jobId = mkApplyJobId;
+  if (!resumeId || !jobId) { toast('请先选择投递简历'); return; }
+  try {
+    await api('/market/applies', { method: 'POST', body: JSON.stringify({ jobId, resumeId }) });
     toast('投递成功！可在「我的消息」与企业在线沟通');
+    mkCloseModal('mk-apply-resume-modal');
     if (mkCurrentJob && mkCurrentJob.id === jobId) {
       mkCurrentJob.applied = true;
+      mkCurrentJob.appliedStatus = 'submitted';
       mkRenderJobDetail(mkCurrentJob);
     }
     mkLoadApplies();
@@ -3981,6 +4181,7 @@ async function mkLoadApplies() {
 }
 function mkAppCard(a) {
   const needJoin = a.status === 'submitted' || a.status === 'viewed';
+  const canReapply = a.status === 'rejected' || a.status === 'withdrawn';
   return `<div class="job-card" style="cursor:default;">
     <div class="top">
       ${mkLogo(a.companyName, a.logoColor)}
@@ -3991,15 +4192,16 @@ function mkAppCard(a) {
       <span class="price" style="font-size:14px;">${esc(a.salaryText || '-')}</span>
     </div>
     <div class="meta" style="font-size:11px;color:var(--muted);">
-      <span>投递 ${fmtTime(a.applyAt)}${a.lastUpdateAt ? ' · 更新 ' + fmtTime(a.lastUpdateAt) : ''}</span>
+      <span>投递 ${fmtTime(a.applyAt)}${a.applyCount > 1 ? '（第 ' + a.applyCount + ' 次投递）' : ''}${a.lastUpdateAt ? ' · 更新 ' + fmtTime(a.lastUpdateAt) : ''}</span>
     </div>
     ${a.note ? `<div class="snippet" style="color:var(--accent);">💬 企业备注：${esc(a.note)}</div>` : ''}
     ${a.status === 'interview_invited' ? '<div class="snippet" style="color:var(--warn);">📅 企业已向你发出面试邀请，保持电话/消息畅通</div>' : ''}
     <div class="foot">
-      <span style="font-size:11px;color:var(--muted);">${a.status === 'hired' ? '🎉 恭喜被录用，记得确认到岗时间' : a.status === 'rejected' ? '已结束，可继续看看其他岗位' : ''}</span>
+      <span style="font-size:11px;color:var(--muted);">${a.status === 'hired' ? '🎉 恭喜被录用，记得确认到岗时间' : canReapply ? '可以换一份简历再次投递该岗位' : ''}</span>
       <div class="row" style="gap:6px;">
         <button class="ghost sm" onclick="mkOpenJob(${a.jobId})">查看岗位</button>
-        ${needJoin ? `<button class="ghost sm danger" onclick="mkWithdraw(${a.id})">撤销投递</button>` : ''}
+        ${canReapply ? `<button class="sm" style="background:transparent;border:1px solid var(--accent,#2f7cf6);color:var(--accent,#2f7cf6);box-shadow:none;" onclick="mkApply(${a.jobId})">🚀 再次投递</button>` : ''}
+        ${needJoin ? `<button class="ghost sm danger" onclick="mkWithdraw(${a.id}, ${a.jobId})">撤销投递</button>` : ''}
       </div>
     </div>
   </div>`;
@@ -4014,11 +4216,16 @@ function mkAppPage(delta) {
   mkAppPg = Math.max(1, mkAppPg + delta);
   mkLoadApplies();
 }
-async function mkWithdraw(id) {
+async function mkWithdraw(id, jobId) {
   if (!confirm('确定撤销该投递？撤回后企业将无法再看到你的资料。')) return;
   try {
     await api('/market/applies/' + id + '/withdraw', { method: 'POST' });
     toast('已撤销投递');
+    if (mkCurrentJob && mkCurrentJob.id === jobId) {
+      mkCurrentJob.applied = false;
+      mkCurrentJob.appliedStatus = 'withdrawn';
+      mkRenderJobDetail(mkCurrentJob);
+    }
     mkLoadApplies();
   } catch (e) { toast(e.message); }
 }
@@ -4034,6 +4241,8 @@ let mkOfficialList = [];
 let mkSysList = [];
 let mkOfficialId = null;   // 当前打开的官方会话 id
 let mkSysTotal = 0;
+let mkSysPage = 1;
+let mkSysHasMore = false;
 function mkChatTab(tab) {
   // 管理员端仅保留「官方」一栏（更名为「会话」），强制跳转到该栏
   if (mkRole() === 'admin') tab = 'official';
@@ -4042,6 +4251,10 @@ function mkChatTab(tab) {
   $('mk-conv-pane').classList.toggle('hidden', tab !== 'conv');
   $('mk-official-pane').classList.toggle('hidden', tab !== 'official');
   $('mk-sys-pane').classList.toggle('hidden', tab !== 'sys');
+  // 求职者/企业端查看「系统」消息时：隐藏右侧聊天框，系统消息栏占满整行呈长条状
+  const sysOnly = tab === 'sys' && mkRole() !== 'admin';
+  $('mk-chat-layout').classList.toggle('sys-only', sysOnly);
+  $('mk-chat-main').style.display = sysOnly ? 'none' : '';
   if (tab === 'official' && !mkOfficialLoaded) mkLoadOfficial();
   if (tab === 'sys' && !mkSysLoaded) mkLoadSys();
 }
@@ -4056,26 +4269,41 @@ async function mkLoadConvs() {
     const kw = ($('mk-chat-kw').value || '').trim();
     const list = await api('/market/chat/conversations' + (kw ? '?keyword=' + encodeURIComponent(kw) : ''));
     mkConvList = list || [];
-    const total = mkConvList.reduce((s, c) => s + (c.unread || 0), 0);
-    updateBellBadge(total);
-    $('mk-conv-list').innerHTML = mkConvList.map(mkConvItem).join('');
-    $('mk-conv-empty').classList.toggle('hidden', mkConvList.length > 0);
+    const isCS = mkRole() === 'user' || mkRole() === 'company';
+    // 求职者/企业端：管理员会话并入「会话」栏，其未读数同步计入铃铛
+    const officialUnread = isCS ? mkOfficialList.reduce((s, c) => s + (c.unread || 0), 0) : 0;
+    updateBellBadge(mkConvList.reduce((s, c) => s + (c.unread || 0), 0) + officialUnread);
+    const html = (isCS ? mkAdminConvItem(kw) : '') + mkConvList.map(mkConvItem).join('');
+    $('mk-conv-list').innerHTML = html;
+    $('mk-conv-empty').classList.toggle('hidden', html !== '');
   } catch (e) { /* 静默失败，等待下次轮询 */ }
 }
 function mkConvItem(c) {
   const name = c.studentName || c.companyName || '会话';
-  const meta = c.studentName
-    ? ((c.school || '') + (c.major ? ' · ' + c.major : '')).trim()
-    : (c.jobTitle ? '岗位：' + c.jobTitle : '');
   return `<div class="conv-item${c.id === mkConvId ? ' on' : ''}" onclick="mkOpenConv(${c.id})">
     ${mkLogo(name, c.logoColor || 'accent')}
     <div class="der">
-      <div class="row" style="justify-content:space-between;align-items:center;">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
         <span class="nm">${esc(name)}</span>
+        <span class="sub">${fmtTime(c.updatedAt)}</span>
         ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
       </div>
-      <div class="last">${esc(c.lastMessage || '')}</div>
-      <div style="font-size:10px;color:var(--muted);">${meta ? esc(meta) + ' · ' : ''}${fmtTime(c.updatedAt)}</div>
+    </div>
+  </div>`;
+}
+function mkAdminConvItem(kw) {
+  const c = mkOfficialList.find(x => x.id === mkOfficialId) || mkOfficialList[0] || null;
+  const last = c && c.lastMessage ? c.lastMessage : '平台官方会话，可咨询或反馈问题';
+  if (kw && !last.toLowerCase().includes(kw.toLowerCase()) && !String(c ? c.id : 0).startsWith(kw)) return '';
+  const on = c && c.id === mkOfficialId ? ' on' : '';
+  return `<div class="conv-item official is-admin${on}" onclick="mkOpenSysChat()">
+    <span class="logo admin-logo" title="系统管理员">🛡</span>
+    <div class="der">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+        <span class="nm">系统管理员</span>
+        ${c && c.updatedAt ? `<span class="sub">${fmtTime(c.updatedAt)}</span>` : '<span class="sub">官方会话</span>'}
+        ${c && c.unread ? `<span class="unread">${c.unread}</span>` : ''}
+      </div>
     </div>
   </div>`;
 }
@@ -4086,6 +4314,9 @@ async function mkLoadOfficial() {
     mkOfficialList = await api('/market/notice/official/conversations') || [];
     $('mk-official-list').innerHTML = mkOfficialList.map(mkOfficialItem).join('');
     $('mk-official-empty').classList.toggle('hidden', mkOfficialList.length > 0);
+    // 求职者/企业端：管理员会话并入「会话」栏，官方列表就绪后刷新该栏实时展示会话信息
+    const isCS = mkRole() === 'user' || mkRole() === 'company';
+    if (isCS) mkLoadConvs();
   } catch (e) { /* ignore */ }
 }
 function mkOfficialItem(c) {
@@ -4098,22 +4329,20 @@ function mkOfficialItem(c) {
     return `<div class="conv-item${c.id === mkOfficialId ? ' on' : ''}" onclick="mkOpenOfficial(${c.id})">
       ${mkLogo(name, c.avatarColor || 'green')}
       <div class="der">
-        <div class="row" style="justify-content:space-between;align-items:center;">
-          <span class="nm">${esc(name)}</span>${sub}
+        <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+          <span class="nm">${esc(name)}</span>
+          <span class="sub">${fmtTime(c.updatedAt)}</span>${sub}
         </div>
-        <div class="last">${esc(c.lastMessage || '')}</div>
-        <div style="font-size:10px;color:var(--muted);">${fmtTime(c.updatedAt)}</div>
       </div>
     </div>`;
   }
   return `<div class="conv-item official${c.id === mkOfficialId ? ' on' : ''}" onclick="mkOpenOfficial(${c.id})">
     ${mkLogo(name, c.avatarColor || 'green')}
     <div class="der">
-      <div class="row" style="justify-content:space-between;align-items:center;">
-        <span class="nm">🛡 ${esc(name)}</span>${sub}
+      <div class="row" style="justify-content:space-between;align-items:center;gap:6px;">
+        <span class="nm">🛡 ${esc(name)}</span>
+        <span class="sub">${fmtTime(c.updatedAt)}</span>${sub}
       </div>
-      <div class="last">${esc(c.lastMessage || '')}</div>
-      <div style="font-size:10px;color:var(--muted);">${fmtTime(c.updatedAt)}</div>
     </div>
   </div>`;
 }
@@ -4121,31 +4350,78 @@ async function mkLoadSys() {
   if (!token) return;
   mkSysLoaded = true;
   try {
-    const d = await api('/market/notice/system-messages?page=1&size=50');
+    const d = await api('/market/notice/system-messages?page=1&size=20');
     mkSysList = d.records || [];
     mkSysTotal = d.total || 0;
-    $('mk-sys-list').innerHTML = mkSysList.map(mkSysItem).join('');
-    $('mk-sys-empty').classList.toggle('hidden', mkSysList.length > 0);
-    const n = { total: 0 };  // 系统消息未读数并入铃铛（后端已有 system-unread）
-    try { const su = await api('/market/notice/system-unread'); n.total = su || 0; } catch (e) {}
-    if (n.total > 0) { try { await api('/market/notice/system-mark-read', { method: 'POST' }); } catch (e) {} }
+    mkSysPage = 1;
+    mkSysHasMore = mkSysList.length > 0 && mkSysTotal > mkSysList.length;
+    renderSysList();
+    try {
+      const su = await api('/market/notice/system-unread');
+      if (Number(su) > 0) {
+        await api('/market/notice/system-mark-read', { method: 'POST' });
+        mkSysList.forEach(m => { m.read = true; });
+        renderSysList();
+      }
+    } catch (e) { /* ignore */ }
   } catch (e) { /* ignore */ }
 }
+async function mkSysMore() {
+  if (!token) return;
+  try {
+    const next = mkSysPage + 1;
+    const d = await api('/market/notice/system-messages?page=' + next + '&size=20');
+    const recs = d.records || [];
+    if (!recs.length) { mkSysHasMore = false; renderSysList(); return; }
+    mkSysList = mkSysList.concat(recs);
+    mkSysTotal = d.total || mkSysTotal;
+    mkSysPage = next;
+    mkSysHasMore = mkSysList.length < mkSysTotal;
+    renderSysList();
+  } catch (e) { toast(e.message); }
+}
+function renderSysList() {
+  const sorted = mkSysList.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  $('mk-sys-list').innerHTML = mkSysGroups(sorted);
+  $('mk-sys-empty').classList.toggle('hidden', mkSysList.length > 0);
+  $('mk-sys-more-wrap').classList.toggle('hidden', !mkSysHasMore);
+}
+function mkSysGroups(list) {
+  let last = null, out = '';
+  for (const m of list) {
+    const key = mkDayKey(m.createdAt);
+    if (key !== last) {
+      if (last !== null) out += '</div>';
+      out += '<div class="sys-group"><div class="sys-group-date">' + key + '</div>';
+      last = key;
+    }
+    out += mkSysItem(m);
+  }
+  if (last !== null) out += '</div>';
+  return out;
+}
+function mkDayKey(t) {
+  const d = new Date(t || ''), now = new Date();
+  if (isNaN(d.getTime())) return '历史消息';
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((a - b) / 86400000);
+  if (diff <= 0) return '今天';
+  if (diff === 1) return '昨天';
+  if (diff < 7) return ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
 function mkSysItem(m) {
+  const clock = (m.createdAt || '').replace('T', ' ').substring(11, 16);
   const link = m.linkType && m.linkId
-    ? '<div style="margin-top:6px;"><button class="ghost sm" onclick="event.stopPropagation();mkSysJumpTo(\'' + esc(m.linkType) + '\',' + m.linkId + ')">查看详情 →</button></div>'
+    ? '<button class="ghost sm" onclick="mkSysJumpTo(\'' + esc(m.linkType) + '\',' + m.linkId + ')">查看详情 →</button>'
     : '';
-  const clickable = mkRole() === 'user' || mkRole() === 'company';
-  const hint = clickable ? '<div style="font-size:11px;color:var(--accent);margin-top:6px;">💬 点击可与系统管理员在线会话沟通</div>' : '';
-  return `<div class="post-card" style="cursor:${clickable ? 'pointer' : 'default'};" ${clickable ? 'onclick="mkOpenSysChat()"' : ''}>
-    <div class="row" style="gap:6px;">
-      <span class="st-tag" style="background:rgba(16,163,127,.12);color:var(--ok);">📢 系统消息</span>
-      ${m.read ? '' : '<span class="unread" style="background:var(--accent);">未读</span>'}
-      <span style="font-size:11px;color:var(--muted);margin-left:auto;">${fmtTime(m.createdAt)}</span>
-    </div>
-    <div style="font-size:13px;margin-top:6px;line-height:1.7;">${esc(m.content || '')}</div>
+  return `<div class="sys-msg${m.read ? '' : ' unread'}">
+    ${m.read ? '' : '<span class="sys-msg-dot"></span>'}
+    <span class="sys-msg-tag">📢 系统消息</span>
+    <div class="sys-msg-body">${esc(m.content || '')}</div>
     ${link}
-    ${hint}
+    <span class="sys-msg-time">${clock}</span>
   </div>`;
 }
 async function mkOpenSysChat() {
@@ -4154,9 +4430,10 @@ async function mkOpenSysChat() {
     const r = await api('/market/notice/official/self', { method: 'POST' });
     const convId = r && r.conversationId;
     if (!convId) { toast('暂无法建立官方会话'); return; }
-    mkChatTab('official');
+    if (mkChatTabSel !== 'conv') mkChatTab('conv');
     if (!mkOfficialLoaded) await mkLoadOfficial();
     await mkOpenOfficial(convId);
+    mkLoadConvs();
   } catch (e) { toast(e.message); }
 }
 function mkSysJumpTo(linkType, linkId) {
@@ -4524,21 +4801,24 @@ async function mkInitCcandidates() {
 async function mkLoadCandidates() {
   try {
     const d = await api('/market/company/candidates?status=' + encodeURIComponent(mkCandFilterSel) + '&page=' + mkCandPg + '&size=12');
+    mkCandRecords = d.records;
     $('mk-cand-list').innerHTML = d.records.map(mkCandCard).join('');
     $('mk-cand-empty').classList.toggle('hidden', d.records.length > 0);
     $('mk-cand-page-info').textContent = '第 ' + mkCandPg + ' 页 / 共 ' + Math.max(1, Math.ceil((d.total || 0) / 12)) + ' 页';
   } catch (e) { toast(e.message); }
 }
+let mkCandRecords = [];
 function mkCandCard(a) {
   const st = a.status;
   let btns = '';
   if (st === 'submitted') {
-    btns = `<button class="sm" onclick="mkCandAction(${a.id},'viewed')">👁 查看资料</button>
+    btns = `<button class="sm" onclick="mkCandViewResume(${a.id})">👁 查看资料</button>
       <button class="ghost sm" onclick="mkCandInterview(${a.id})">📅 约面试</button>
       <button class="ghost sm" onclick="mkCandAction(${a.id},'hired')">✅ 录用</button>
       <button class="ghost sm danger" onclick="mkCandAction(${a.id},'rejected')">🚫 拒绝</button>`;
   } else if (st === 'viewed') {
-    btns = `<button class="sm" onclick="mkCandInterview(${a.id})">📅 约面试</button>
+    btns = `<button class="sm" onclick="mkCandViewResume(${a.id})">👁 查看资料</button>
+      <button class="ghost sm" onclick="mkCandInterview(${a.id})">📅 约面试</button>
       <button class="ghost sm" onclick="mkCandAction(${a.id},'hired')">✅ 录用</button>
       <button class="ghost sm danger" onclick="mkCandAction(${a.id},'rejected')">🚫 拒绝</button>`;
   } else if (st === 'interview_invited') {
@@ -4556,7 +4836,7 @@ function mkCandCard(a) {
     <div class="meta" style="font-size:11px;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px;">
       <span>🎓 ${esc(a.school || '未填写学校')} ${esc(a.major || '')}</span>
       <span>📞 ${esc(a.phone || '-')}</span>
-      <span>投递 ${fmtTime(a.applyAt)}</span>
+      <span>投递 ${fmtTime(a.applyAt)}${a.applyCount > 1 ? ' · 第 ' + a.applyCount + ' 次投递' : ''}</span>
     </div>
     ${a.note ? `<div class="snippet" style="color:var(--accent);">备注：${esc(a.note)}</div>` : ''}
     ${a.status === 'interview_invited' ? `<div class="snippet" style="color:var(--warn);">📅 已发面试邀请，记得跟进候选人</div>` : ''}
@@ -4587,6 +4867,24 @@ async function mkCandAction(id, status, note) {
     mkLoadCompanyStats();
   } catch (e) { toast(e.message); }
 }
+/* 企业端查看候选人资料：展示投递时选择的简历内容；submitted 状态同步标记为已查看 */
+async function mkCandViewResume(id) {
+  const a = (mkCandRecords || []).find(x => x.id === id);
+  if (!a) { toast('候选人资料加载失败，请刷新后重试'); return; }
+  if (a.status === 'submitted') {
+    mkCandAction(id, 'viewed');
+    a.status = 'viewed';
+  }
+  $('mk-cand-resume-title').textContent = (a.studentName || '候选人') + ' 的简历'
+    + (a.resumeFileName ? ' · ' + a.resumeFileName : '')
+    + (a.applyAt ? ' · 投递于 ' + fmtTime(a.applyAt) : '');
+  const raw = (a.resumeRawText || '').trim();
+  $('mk-cand-resume-body').innerHTML = raw
+    ? `<div style="white-space:pre-wrap;line-height:1.9;font-size:13px;">${esc(raw)}</div>`
+    : `<div class="empty"><span>该投递未附带简历文本内容${a.resumeId ? '' : '（早期投递未选择简历）'}，可点击「💬 沟通」索要简历</span></div>`;
+  mkOpenModal('mk-cand-resume-modal');
+}
+function mkCandResumeClose() { mkCloseModal('mk-cand-resume-modal'); }
 function mkCandInterview(id) {
   const note = prompt('填写面试安排（如：今天 14:00 线下 / 明天 10:00 视频面试）：');
   if (note == null) return;
@@ -4594,7 +4892,8 @@ function mkCandInterview(id) {
 }
 /* ===== 编辑企业资料（行业多选、头像上传、执照附件、审核状态 · 已并入企业工作台） ===== */
 const MK_INDUSTRIES = ['互联网', '教育培训', '餐饮美食', '生活服务', '零售电商', '物流仓储',
-  '房产建筑', '金融保险', '医疗健康', '文化传媒', '旅游出行', '制造业', '农林牧渔', '能源环保', '其他'];
+  '房产建筑', '金融保险', '医疗健康', '文化传媒', '旅游出行', '制造业', '农林牧渔', '能源环保',
+  '宠物服务', '游戏动漫', '法律法务', '管理咨询', '广告设计', '摄影婚庆', '其他'];
 let mkCompanyIndustrySel = [];
 let mkcAvatarUrl = '';
 let mkcLicenseUrl = '';
@@ -4850,17 +5149,21 @@ async function mkOpenCandidate(id) {
   try {
     const d = await api('/market/company/talent-market/' + id);
     const c = d.candidate || {};
+    const blackBtn = d.blacklisted
+      ? `<button class="ghost sm" onclick="mkRemoveBlacklist([${c.id}])">✅ 移出黑名单</button>`
+      : `<button class="ghost sm danger" onclick="mkBlacklistCandidate(${c.id})">🖤 加入黑名单</button>`;
     const fav = $('mkt-det-actions');
     if (fav) fav.innerHTML = `
       <button class="ghost sm" onclick="mkToggleCandidateFav(${c.id})">${d.favorited ? '⭐ 已收藏' : '☆ 收藏'}</button>
-      <button class="sm" onclick="mkOpenInvite(${c.id})">✉️ 发邀请</button>`;
+      <button class="sm" onclick="mkOpenInvite(${c.id})">✉️ 发邀请</button>
+      ${blackBtn}`;
     const body = $('mkt-det-body');
     if (body) body.innerHTML = `
       <div class="detail-head" style="margin-bottom:12px;">
         <div class="row" style="gap:10px;">
           ${mkLogo(c.nickname || c.phone, c.avatarColor || 'accent')}
           <div>
-            <div class="detail-title" style="font-size:17px;">${esc(c.nickname || '求职者')}</div>
+            <div class="detail-title" style="font-size:17px;">${esc(c.nickname || '求职者')}${d.blacklisted ? ' <span style="font-size:11px;color:var(--danger);">🖤 黑名单</span>' : ''}</div>
             <div class="meta" style="font-size:12px;color:var(--muted);">${d.favorited ? '已被你收藏 ⭐' : '未收藏'}</div>
           </div>
         </div>
@@ -4883,6 +5186,77 @@ async function mkToggleCandidateFav(id) {
     toast(on ? '已收藏该候选人 ⭐' : '已取消收藏');
     mkLoadTalents();
     if (mkCfavTabSel === 'cand') mkLoadCfavCands();
+  } catch (e) { toast(e.message); }
+}
+/* ===== 黑名单管理（企业） ===== */
+async function mkInitCblacklist() {
+  if (!token || mkRole() !== 'company') { needLogin('企业账号登录后进入黑名单管理'); return; }
+  mkCblPg = Math.max(1, mkCblPg);
+  try { await mkLoadCblacklist(); } catch (e) { /* ignore */ }
+}
+async function mkLoadCblacklist() {
+  try {
+    const d = await api('/market/company/blacklist?page=' + mkCblPg + '&size=12');
+    const box = $('mk-cbl-list');
+    if (!box) return;
+    box.innerHTML = (d.records || []).map(c => `
+      <div class="job-card" style="cursor:default;grid-template-columns:auto 1fr auto;align-items:center;">
+        <input type="checkbox" class="mk-cbl-check" data-id="${c.id}" onchange="mkCblRefreshCount()" style="width:16px;height:16px;">
+        <div class="top" style="min-width:0;" onclick="mkOpenCandidate(${c.id})">
+          ${mkLogo(c.nickname || c.phone, c.avatarColor, true)}
+          <div style="flex:1;min-width:0;">
+            <div class="t1">${esc(c.nickname || '求职者')}</div>
+            <div class="t2">${esc(c.school || '未填写学校')} · ${esc(c.major || '未填写专业')}${c.applyCount ? ' · 📮 投递 ' + c.applyCount + ' 次' : ''}</div>
+          </div>
+        </div>
+        <button class="ghost sm" onclick="mkRemoveBlacklist([${c.id}])">移出黑名单</button>
+      </div>`).join('');
+    $('mk-cbl-empty').classList.toggle('hidden', (d.records || []).length > 0);
+    $('mk-cbl-page-info').textContent = '第 ' + d.page + ' 页 / 共 ' + Math.max(1, Math.ceil((d.total || 0) / 12)) + ' 页';
+    const all = $('mk-cbl-check-all');
+    if (all) all.checked = false;
+    mkCblRefreshCount();
+  } catch (e) {
+    const box = $('mk-cbl-list');
+    if (box) box.innerHTML = '<div class="empty"><span>加载失败：' + esc(e.message) + '</span></div>';
+  }
+}
+function mkCblPage(delta) {
+  mkCblPg = Math.max(1, mkCblPg + delta);
+  mkLoadCblacklist();
+}
+function mkCblToggleAll(checked) {
+  document.querySelectorAll('.mk-cbl-check').forEach(el => el.checked = checked);
+  mkCblRefreshCount();
+}
+function mkCblRefreshCount() {
+  const count = document.querySelectorAll('.mk-cbl-check:checked').length;
+  const el = $('mk-cbl-count');
+  if (el) el.textContent = '已选 ' + count;
+}
+function mkSelectedCblIds() {
+  return Array.from(document.querySelectorAll('.mk-cbl-check:checked')).map(el => Number(el.dataset.id));
+}
+/** 批量移出黑名单；ids 为空时取当前页勾选项。 */
+async function mkRemoveBlacklist(ids) {
+  let list = ids || mkSelectedCblIds();
+  if (!list || !list.length) { toast('请先勾选要移出的求职者'); return; }
+  if (!confirm('确定将选中的 ' + list.length + ' 名求职者移出黑名单？')) return;
+  try {
+    const n = await api('/market/company/blacklist/remove', { method: 'POST', body: JSON.stringify(list) });
+    toast('已移出 ' + n + ' 名求职者');
+    mkCloseTalentModal();
+    mkLoadCblacklist();
+  } catch (e) { toast(e.message); }
+}
+/** 将求职者加入黑名单。 */
+async function mkBlacklistCandidate(id) {
+  if (!confirm('确定将该求职者加入黑名单？加入后其信息将不再出现在本企业的人才市场中。')) return;
+  try {
+    await api('/market/company/talent-market/' + id + '/blacklist', { method: 'POST' });
+    toast('已加入黑名单 🖤');
+    mkCloseTalentModal();
+    mkLoadTalents();
   } catch (e) { toast(e.message); }
 }
 /* 企业邀请求职者 */
@@ -5174,6 +5548,7 @@ async function mkLoadAdmUsers() {
 }
 function mkUserCard(u) {
   const banned = u.status === 'banned';
+  const deleted = u.status === 'deleted';
   const name = u.role === 'company' ? (u.companyName || u.nickname || '企业') : (u.nickname || '-');
   return `<div class="job-card" style="cursor:default;">
     <div class="row">
@@ -5183,19 +5558,23 @@ function mkUserCard(u) {
           <span style="font-size:14px;font-weight:600;">${esc(name)}</span>
           <span class="st-tag" style="background:var(--panel2);color:var(--muted);">${u.role === 'company' ? '企业' : u.role === 'admin' ? '管理员' : '求职者'}</span>
           ${banned ? '<span class="st-tag st-danger">已封禁</span>' : ''}
+          ${deleted ? '<span class="st-tag st-danger">已删除</span>' : ''}
         </div>
         <div class="t2">${esc(u.email || '')}${u.role === 'company' ? ' · ' + esc(u.industry || '') : ' · ' + esc(u.school || '') + ' ' + esc(u.major || '')}</div>
       </div>
-      ${u.role === 'admin'
-        ? '<span style="font-size:11px;color:var(--muted);">系统角色</span>'
+      ${u.role === 'admin' || deleted
+        ? '<span style="font-size:11px;color:var(--muted);">' + (u.role === 'admin' ? '系统角色' : '账号已删除') + '</span>'
         : '<div class="row" style="gap:6px;">' +
           '<button class="sm" onclick="mkUserChat(' + u.id + ')">💬 会话</button>' +
           (banned
             ? '<button class="sm" onclick="mkUserAction(' + u.id + ",'unban'" + ')">解封</button>'
             : '<button class="ghost sm danger" onclick="mkUserAction(' + u.id + ",'ban'" + ')">封禁</button>') +
+          '<button class="sm" onclick="mkUserResetPwd(' + u.id + ')">重置密码</button>' +
+          '<button class="ghost sm danger" onclick="mkUserAction(' + u.id + ",'delete'" + ')">删除</button>' +
           '</div>'}
     </div>
     <div class="meta" style="font-size:11px;color:var(--muted);">注册时间 ${fmtTime(u.createdAt)}</div>
+    ${u.passwordHash ? '<div class="meta" style="font-size:10px;color:var(--muted);word-break:break-all;">密码哈希：' + esc(u.passwordHash) + '</div>' : ''}
   </div>`;
 }
 function mkUserRoleFilter(r) {
@@ -5220,13 +5599,29 @@ function mkUserPage(delta) {
   mkLoadAdmUsers();
 }
 async function mkUserAction(id, action) {
-  const tip = action === 'ban' ? '封禁后该账号无法登录且在招岗位将被下架，确定封禁？' : '确定解除该账号封禁？';
+  let tip = '确定解除该账号封禁？';
+  if (action === 'ban') tip = '封禁后该账号无法登录且在招岗位将被下架，确定封禁？';
+  if (action === 'delete') tip = '删除后该账号将无法再登录（数据软删除保留，可用于追溯），确定删除该账号？';
   if (!confirm(tip)) return;
   try {
     await api('/market/admin/users/' + id + '/action?action=' + action, { method: 'POST' });
-    toast(action === 'ban' ? '已封禁' : '已解封');
+    toast(action === 'ban' ? '已封禁' : action === 'unban' ? '已解封' : '已删除该账号');
     mkLoadAdmUsers();
     mkLoadAdmStats();
+  } catch (e) { toast(e.message); }
+}
+async function mkUserResetPwd(id) {
+  const pwd = prompt('请输入要为用户设置的新密码（6-64 位）：');
+  if (pwd == null) return;
+  if (pwd.length < 6 || pwd.length > 64) { toast('密码长度需在 6-64 位之间'); return; }
+  if (!confirm('确定将该用户密码重置为「' + pwd + '」？重置后原密码立即失效。')) return;
+  try {
+    await api('/market/admin/users/' + id + '/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ newPassword: pwd })
+    });
+    toast('密码已重置，用户可使用新密码登录');
+    mkLoadAdmUsers();
   } catch (e) { toast(e.message); }
 }
 async function mkUserChat(userId) {
@@ -5427,6 +5822,18 @@ async function mkInitAperf() {
 }
 
 /* ================= 启动 ================= */
+const RESTORE_PUBLIC = ['list', 'post', 'mine', 'market'];
+function restoreLastView() {
+  let v = null;
+  try { v = sessionStorage.getItem('forum_view'); } catch (e) { /* ignore */ }
+  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav', 'cblacklist'];
+  const adminOnly = ['ausers', 'aaudits', 'aforum', 'adashboard', 'aperf', 'stats'];
+  if (!v || !VIEWS.includes(v)) v = 'market';
+  if (!token && (v === 'fav' || v === 'match' || !RESTORE_PUBLIC.includes(v))) v = 'market';
+  if (companyOnly.includes(v) && mkRole() !== 'company') v = 'market';
+  if (adminOnly.includes(v) && mkRole() !== 'admin') v = 'market';
+  switchView(v);
+}
 async function boot() {
   await initCities();
   renderSearchHints();
@@ -5438,6 +5845,7 @@ async function boot() {
   maybeFirstGuide();
   bindLoginState();
   applyRoleUI();
+  restoreLastView();
 }
 function bindLoginState() {
   renderUserArea();
@@ -5463,7 +5871,7 @@ const PAGE_TITLES = {
   match: '匹配度分析',
   fav: '我的收藏', chat: '我的消息', stats: '成本看板',
   talent: '人才市场', cworkbench: '企业工作台',
-  cjobs: '岗位管理', ccandidates: '候选人管理', cfav: '我的收藏',
+  cjobs: '岗位管理', ccandidates: '候选人管理', cfav: '我的收藏', cblacklist: '黑名单管理',
   ausers: '用户管理', aaudits: '岗位审核', aforum: '论坛管理', adashboard: '数据看板',
   aperf: '性能看板'
 };
@@ -5507,6 +5915,65 @@ function openSettings() {
 function closeSettings() {
   const m = $('settings-modal');
   if (m) m.classList.add('hidden');
+}
+/* ===== 账号安全：修改邮箱 / 密码（三端账号通用） ===== */
+function openAcctModal() {
+  if (!token) { needLogin('登录后可在账号安全中修改邮箱或密码'); return; }
+  closeSettings();
+  ['acct-old-email', 'acct-new-email', 'acct-old-pass', 'acct-new-pass', 'acct-new-pass-confirm'].forEach(id => {
+    const el = $(id);
+    if (el) el.value = '';
+  });
+  const m = $('acct-modal');
+  if (m) m.classList.remove('hidden');
+}
+function closeAcctModal() {
+  const m = $('acct-modal');
+  if (m) m.classList.add('hidden');
+}
+function normEmail(v) {
+  return (v || '')
+    .replace(/[＠]/g, '@')
+    .replace(/[．。]/g, '.')
+    .replace(/[Ａ-Ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[ａ-ｚ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .trim();
+}
+async function submitEmailChange() {
+  const oldEmail = normEmail($('acct-old-email').value);
+  const newEmail = normEmail($('acct-new-email').value);
+  if (!oldEmail) { toast('请输入当前登录邮箱（旧邮箱）'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(oldEmail)) { toast('旧邮箱格式不正确（应形如 user@mail.com），请检查输入'); return; }
+  if (!newEmail) { toast('请输入新邮箱'); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) { toast('新邮箱格式不正确（应形如 user@mail.com），请检查输入'); return; }
+  try {
+    const u = await api('/auth/email', {
+      method: 'POST',
+      body: JSON.stringify({ oldEmail, newEmail })
+    });
+    meUser = u;
+    closeAcctModal();
+    toast('邮箱修改成功');
+    renderUserArea();
+  } catch (e) { toast(e.message); }
+}
+async function submitPasswordChange() {
+  const oldPassword = $('acct-old-pass').value || '';
+  const newPassword = $('acct-new-pass').value || '';
+  const confirmPassword = $('acct-new-pass-confirm').value || '';
+  if (!oldPassword) { toast('请输入当前密码'); return; }
+  if (newPassword.length < 6 || newPassword.length > 64) { toast('新密码长度需在 6-64 之间'); return; }
+  if (newPassword !== confirmPassword) { toast('两次输入的新密码不一致'); return; }
+  try {
+    await api('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ oldPassword, newPassword })
+    });
+    closeAcctModal();
+    toast('密码修改成功，请使用新密码重新登录');
+    switchAccount();
+  } catch (e) { toast(e.message); }
 }
 /* ===== 我的客服：右侧抽屉 + DeepSeek 流式（Vue 3 渐进式改造） ===== */
 let supportBusy = false;
@@ -5659,7 +6126,7 @@ function renderUserArea() {
     if (!meUser) {
       let roleTxt = '游客模式 · 浏览可用';
       try {
-        const gr = localStorage.getItem('forum_guest_role');
+        const gr = sessionStorage.getItem('forum_guest_role');
         if (gr === 'company') roleTxt = '企业游客 · 浏览可用';
         else if (gr === 'user') roleTxt = '求职者游客 · 浏览可用';
       } catch (e) { /* ignore */ }
@@ -5667,12 +6134,16 @@ function renderUserArea() {
     } else {
       const roleTxt = meUser.role === 'admin' ? '管理员' : meUser.role === 'company' ? '企业账号' : '求职者';
       umm.textContent = roleTxt + (meUser.email ? ' · ' + meUser.email : '');
-      try { localStorage.removeItem('forum_guest_role'); } catch (e) { /* ignore */ }
+      try { sessionStorage.removeItem('forum_guest_role'); } catch (e) { /* ignore */ }
     }
   }
   $('um-login').classList.toggle('hidden', logged);
   $('um-resume').classList.toggle('hidden', !logged || (meUser && meUser.role !== 'user'));
   $('um-logout').classList.toggle('hidden', !logged);
+  const acctBtn = $('um-acct');
+  if (acctBtn) acctBtn.classList.toggle('hidden', !logged);
+  const delBtn = $('um-delete');
+  if (delBtn) delBtn.classList.toggle('hidden', !logged);
   if (!logged) closeUserMenu();
 }
 document.addEventListener('click', (ev) => {

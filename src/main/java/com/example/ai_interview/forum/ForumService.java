@@ -7,6 +7,8 @@ import com.example.ai_interview.auth.User;
 import com.example.ai_interview.auth.UserMapper;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.UserContext;
+import com.example.ai_interview.market.MarketSystemMessage;
+import com.example.ai_interview.market.MarketSystemMessageMapper;
 import io.micrometer.common.util.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,13 +55,15 @@ public class ForumService {
     private final ForumRateLimiter rateLimiter;
     private final UserMapper userMapper;
     private final com.example.ai_interview.auth.AdminGuard adminGuard;
+    private final MarketSystemMessageMapper systemMessageMapper;
 
     public ForumService(ForumPostMapper postMapper, ForumCommentMapper commentMapper,
                         ForumFavoriteMapper favoriteMapper, ForumReportMapper reportMapper,
                         UserCityFollowMapper cityFollowMapper, CompanyService companyService,
                         CityCatalog cityCatalog, ModerationService moderationService,
                         ForumRateLimiter rateLimiter, UserMapper userMapper,
-                        com.example.ai_interview.auth.AdminGuard adminGuard) {
+                        com.example.ai_interview.auth.AdminGuard adminGuard,
+                        MarketSystemMessageMapper systemMessageMapper) {
         this.postMapper = postMapper;
         this.commentMapper = commentMapper;
         this.favoriteMapper = favoriteMapper;
@@ -71,6 +75,7 @@ public class ForumService {
         this.rateLimiter = rateLimiter;
         this.userMapper = userMapper;
         this.adminGuard = adminGuard;
+        this.systemMessageMapper = systemMessageMapper;
     }
 
     // ---------- 管理员：论坛管理 ----------
@@ -153,7 +158,7 @@ public class ForumService {
                 nicknameOf(post.getUserId()), false);
     }
 
-    /** 管理员：帖子下架（published→deleted，需填写原因）。 */
+    /** 管理员：帖子下架（published→offline，需填写原因）。 */
     @Transactional
     public PostVO adminOfflinePost(Long id, String reason) {
         adminGuard.requireAdmin();
@@ -164,7 +169,7 @@ public class ForumService {
         if (reason == null || reason.isBlank()) {
             throw BizException.param("下架请填写原因");
         }
-        post.setStatus("deleted");
+        post.setStatus("offline");
         post.setAuditReason(reason.trim());
         postMapper.updateById(post);
         return toVO(post, companyNameMap(
@@ -211,7 +216,7 @@ public class ForumService {
         return new PageResult<>(records, p.getTotal(), p.getCurrent(), p.getSize());
     }
 
-    /** 管理员：处理举报。action=ok（通过，下架目标）/ ignore（忽略），reason 为处理意见。 */
+    /** 管理员：处理举报。action=ok（举报通过，下架目标）/ ignore（举报不通过，内容保留），reason 为处理意见。 */
     @Transactional
     public void adminReportAction(Long id, String action, String reason) {
         adminGuard.requireAdmin();
@@ -222,16 +227,65 @@ public class ForumService {
         if (!"ok".equals(action) && !"ignore".equals(action)) {
             throw BizException.param("处理动作非法");
         }
-        if ("ok".equals(action) && "post".equals(report.getTargetType())) {
+        String why = (reason == null || reason.isBlank())
+                ? ("ok".equals(action) ? "违反社区规范" : "未发现违规行为")
+                : reason.trim();
+
+        // 被举报内容与作者（被举报方）
+        Long authorId = null;
+        String targetDesc = "相关内容";
+        if ("post".equals(report.getTargetType())) {
             ForumPost post = postMapper.selectById(report.getTargetId());
-            if (post != null && "published".equals(post.getStatus())) {
-                post.setStatus("deleted");
-                post.setAuditReason("举报下架：" + (reason == null || reason.isBlank() ? "违反社区规范" : reason.trim()));
-                postMapper.updateById(post);
+            if (post != null) {
+                authorId = post.getUserId();
+                targetDesc = "帖子《" + post.getTitle() + "》";
+                if ("ok".equals(action) && "published".equals(post.getStatus())) {
+                    post.setStatus("offline");
+                    post.setAuditReason("举报下架：" + why);
+                    postMapper.updateById(post);
+                }
             }
+        } else if ("comment".equals(report.getTargetType())) {
+            ForumComment comment = commentMapper.selectById(report.getTargetId());
+            if (comment != null) {
+                authorId = comment.getUserId();
+                targetDesc = "评论内容";
+                if ("ok".equals(action) && "published".equals(comment.getStatus())) {
+                    comment.setStatus("deleted");
+                    commentMapper.updateById(comment);
+                }
+            }
+        }
+
+        // 无论举报通过与否，均向举报方与被举报方发送系统消息
+        boolean approved = "ok".equals(action);
+        if (report.getReporterId() != null) {
+            sendReportNotice(report.getReporterId(), report.getTargetId(),
+                    approved
+                            ? "您提交的举报已审核通过，被举报内容已下架。处理意见：" + why
+                            : "您提交的举报经人工复核后判定为「举报不通过」，理由：" + why + "。相关内容保持正常展示。如有疑问可联系平台管理员。");
+        }
+        if (authorId != null && !authorId.equals(report.getReporterId())) {
+            sendReportNotice(authorId, report.getTargetId(),
+                    approved
+                            ? "您的" + targetDesc + "被举报并经审核后已下架。处理意见：" + why
+                            : "针对您的" + targetDesc + "的举报经人工复核不成立，内容保持正常展示。理由：" + why);
         }
         report.setStatus("done");
         reportMapper.updateById(report);
+    }
+
+    /** 发送系统消息（举报处理结果，发给举报方或被举报方）。 */
+    private void sendReportNotice(Long userId, Long targetId, String content) {
+        MarketSystemMessage msg = new MarketSystemMessage();
+        msg.setUserId(userId);
+        msg.setContent(content);
+        msg.setType("notice");
+        msg.setLinkType("post");
+        msg.setLinkId(targetId);
+        msg.setRead(false);
+        msg.setCreatedAt(LocalDateTime.now());
+        systemMessageMapper.insert(msg);
     }
 
     // ---------- 发帖 ----------
@@ -381,7 +435,7 @@ public class ForumService {
 
     // ---------- 详情 ----------
 
-    /** 我发布的帖子（含所有状态：published/pending/rejected/deleted，带审核原因；支持关键词搜索）。 */
+    /** 我发布的帖子（过滤已删除，含 published/pending/rejected/offline，带审核原因；支持关键词搜索）。 */
     public PageResult<PostVO> listMine(int page, int size, String keyword) {
         normalizePage(page, size);
         Long current = UserContext.getUserId();
@@ -393,13 +447,29 @@ public class ForumService {
             throw BizException.param("搜索关键词需 2-50 字");
         }
         QueryWrapper<ForumPost> wrapper = Wrappers.query();
-        wrapper.eq("user_id", current);
+        wrapper.eq("user_id", current).ne("status", "deleted");
         if (kw != null && !kw.isEmpty()) {
             wrapper.and(q -> q.like("title", kw).or().like("content", kw));
         }
         wrapper.orderByDesc("id");
         Page<ForumPost> p = postMapper.selectPage(new Page<>(page, size), wrapper);
         return toPageResult(p, current, null);
+    }
+
+    /** 用户删除自己发布的帖子（软删除 status=deleted，保留历史数据可追溯）。 */
+    @Transactional
+    public void deleteMyPost(Long postId) {
+        Long userId = UserContext.getUserId();
+        ForumPost post = postMapper.selectById(postId);
+        if (post == null || !userId.equals(post.getUserId())) {
+            throw BizException.param("帖子不存在或无权删除");
+        }
+        if ("deleted".equals(post.getStatus())) {
+            throw BizException.param("帖子已删除");
+        }
+        post.setStatus("deleted");
+        post.setAuditReason("用户已删除");
+        postMapper.updateById(post);
     }
 
     /** 详情：仅 published 对公众可见；作者本人可看自己的 pending。 */

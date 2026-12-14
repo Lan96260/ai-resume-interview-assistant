@@ -178,14 +178,40 @@
     </div>
     <div class="set-lbl">账号操作</div>
     <div class="set-grid">
+      <button type="button" id="um-acct" class="set-feature" onclick="openAcctModal()">
+        <span class="sf-ico">🔒</span>
+        <span class="sf-txt"><b>账号安全</b><i>修改登录邮箱与密码</i></span>
+      </button>
       <button type="button" class="set-feature" onclick="switchAccount()">
         <span class="sf-ico">🔄</span>
         <span class="sf-txt"><b>切换账号</b><i>退出当前账号并跳转到登录页</i></span>
       </button>
-      <button type="button" class="set-feature danger" onclick="deactivateAccount()">
+      <button type="button" id="um-delete" class="set-feature danger" onclick="deactivateAccount()">
         <span class="sf-ico">🗑️</span>
         <span class="sf-txt"><b>注销账号</b><i>永久注销当前账号，注销后无法恢复</i></span>
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 账号安全弹窗（修改邮箱 / 密码） ============ -->
+<div id="acct-modal" class="modal-mask hidden" onclick="if(event.target===this)closeAcctModal()">
+  <div class="modal" style="max-width:460px;">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;">账号安全</h3>
+      <button class="ghost sm" onclick="closeAcctModal()">关闭</button>
+    </div>
+    <div class="set-lbl">修改邮箱</div>
+    <div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+      <input id="acct-new-email" type="email" placeholder="新邮箱" style="flex:1;min-width:120px;">
+      <input id="acct-email-pass" type="password" placeholder="当前密码" style="flex:1;min-width:120px;">
+      <button class="sm" onclick="submitEmailChange()">保存</button>
+    </div>
+    <div class="set-lbl">修改密码</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;">
+      <input id="acct-old-pass" type="password" placeholder="当前密码" style="flex:1;min-width:120px;">
+      <input id="acct-new-pass" type="password" placeholder="新密码（6-64位）" style="flex:1;min-width:120px;">
+      <button class="sm" onclick="submitPasswordChange()">保存</button>
     </div>
   </div>
 </div>
@@ -316,7 +342,7 @@
 /* ================= 工具 ================= */
 const $ = (id) => document.getElementById(id);
 const BASE = '/api';
-let token = localStorage.getItem('ai_token') || '';
+let token = sessionStorage.getItem('ai_token') || '';
 let sid = null;
 let currentQuestionId = null;
 let phase = 'idle'; // idle|speaking|listening|recognizing|thinking|finished
@@ -1197,7 +1223,7 @@ $('btn-login').onclick = async () => {
       method: 'POST', body: JSON.stringify({ email: $('auth-email').value, password: $('auth-pass').value })
     });
     token = d.token;
-    localStorage.setItem('ai_token', token);
+    sessionStorage.setItem('ai_token', token);
     afterAuth();
   } catch (e) { alert('登录失败：' + e.message); }
 };
@@ -1226,14 +1252,14 @@ function applyRolePanel() {
   }
 }
 
-function afterAuth() {
+function afterAuth(fromRefresh) {
   $('login-state').textContent = '已登录 ✓';
   $('panel-auth').classList.add('hidden');
   $('panel-setup').classList.remove('hidden');
   loadRole().then(applyRolePanel);
   refreshLists().catch(e => logLine2('❌ ' + e.message));
   bindJobSearch();
-  logLine2('✅ 登录成功，选择简历与职位即可开始面试');
+  logLine2(fromRefresh ? '已恢复上次会话，选择简历与职位即可开始面试' : '✅ 登录成功，选择简历与职位即可开始面试');
 }
 function bindJobSearch() {
   const input = $('job-search');
@@ -1257,13 +1283,53 @@ function bindJobSearch() {
 }
 function openSettings() {
   $('settings-modal').classList.remove('hidden');
+  const delBtn = $('um-delete');
+  if (delBtn) delBtn.classList.toggle('hidden', !token);
+  const acctBtn = $('um-acct');
+  if (acctBtn) acctBtn.classList.toggle('hidden', !token);
 }
 function closeSettings() {
   $('settings-modal').classList.add('hidden');
 }
+/* ===== 账号安全：修改邮箱 / 密码 ===== */
+function openAcctModal() {
+  if (!token) { alert('登录后可在账号安全中修改邮箱或密码'); return; }
+  closeSettings();
+  ['acct-new-email', 'acct-email-pass', 'acct-old-pass', 'acct-new-pass'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  $('acct-modal').classList.remove('hidden');
+}
+function closeAcctModal() {
+  $('acct-modal').classList.add('hidden');
+}
+async function submitEmailChange() {
+  const newEmail = ($('acct-new-email').value || '').trim();
+  const password = $('acct-email-pass').value || '';
+  if (!/\S+@\S+\.\S+/.test(newEmail)) { alert('请输入正确的邮箱地址'); return; }
+  if (!password) { alert('请输入当前登录密码'); return; }
+  try {
+    await api('/auth/email', { method: 'POST', body: JSON.stringify({ newEmail, password }) });
+    closeAcctModal();
+    alert('邮箱修改成功');
+  } catch (e) { alert(e.message); }
+}
+async function submitPasswordChange() {
+  const oldPassword = $('acct-old-pass').value || '';
+  const newPassword = $('acct-new-pass').value || '';
+  if (!oldPassword) { alert('请输入当前密码'); return; }
+  if (newPassword.length < 6 || newPassword.length > 64) { alert('新密码长度需在 6-64 之间'); return; }
+  try {
+    await api('/auth/password', { method: 'POST', body: JSON.stringify({ oldPassword, newPassword }) });
+    closeAcctModal();
+    alert('密码修改成功，请使用新密码重新登录');
+    switchAccount();
+  } catch (e) { alert(e.message); }
+}
 function switchAccount() {
   token = '';
-  localStorage.removeItem('ai_token');
+  sessionStorage.removeItem('ai_token');
   closeSettings();
   location.href = 'login.html';
 }
@@ -1273,7 +1339,7 @@ async function deactivateAccount() {
   try {
     await api('/auth/deactivate', { method: 'POST' });
     token = '';
-    localStorage.removeItem('ai_token');
+    sessionStorage.removeItem('ai_token');
     closeSettings();
     alert('账号已注销，感谢使用');
     location.href = 'login.html';
@@ -1318,7 +1384,7 @@ $('btn-end').onclick = async () => {
       return;
     }
   } catch (e) { /* 未登录时忽略 */ }
-  afterAuth();
+  afterAuth(true);
 })();
 
 </script>

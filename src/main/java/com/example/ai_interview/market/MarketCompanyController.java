@@ -134,4 +134,25 @@ public class MarketCompanyController {
                                                                 @RequestParam(defaultValue = "12") int size) {
         return Result.ok(companyService.myCandidateFavorites(page, size));
     }
+
+    // ---------- 企业拉黑求职者（黑名单管理） ----------
+
+    /** 将求职者加入黑名单：加入后该求职者不再出现在本企业的人才市场。 */
+    @PostMapping("/talent-market/{id}/blacklist")
+    public Result<Boolean> blacklistCandidate(@PathVariable Long id) {
+        return Result.ok(companyService.blacklistCandidate(id));
+    }
+
+    /** 黑名单列表（分页）：本企业拉黑的求职者。 */
+    @GetMapping("/blacklist")
+    public Result<PageResult<CandidateVO>> candidateBlacklist(@RequestParam(defaultValue = "1") int page,
+                                                              @RequestParam(defaultValue = "12") int size) {
+        return Result.ok(companyService.candidateBlacklist(page, size));
+    }
+
+    /** 批量移出黑名单（支持多选批量操作）。 */
+    @PostMapping("/blacklist/remove")
+    public Result<Integer> removeBlacklist(@RequestBody List<Long> studentIds) {
+        return Result.ok(companyService.removeBlacklist(studentIds));
+    }
 }

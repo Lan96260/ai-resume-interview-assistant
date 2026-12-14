@@ -9,6 +9,8 @@ import com.example.ai_interview.auth.UserVO;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.UserContext;
 import com.example.ai_interview.forum.PageResult;
+import com.example.ai_interview.resume.Resume;
+import com.example.ai_interview.resume.ResumeMapper;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,8 +46,10 @@ public class MarketService {
     private final MarketApplyMapper applyMapper;
     private final MarketConversationMapper conversationMapper;
     private final MarketUserBlacklistMapper blacklistMapper;
+    private final MarketCompanyBlacklistMapper companyBlacklistMapper;
     private final MarketJobReportMapper jobReportMapper;
     private final UserMapper userMapper;
+    private final ResumeMapper resumeMapper;
     private final ObjectMapper objectMapper;
 
     /** 上传根目录（与简历上传共用）：头像实际存于 {root}/avatar/，通过 /files/ 静态映射访问。 */
@@ -58,8 +62,10 @@ public class MarketService {
                          MarketApplyMapper applyMapper,
                          MarketConversationMapper conversationMapper,
                          MarketUserBlacklistMapper blacklistMapper,
+                         MarketCompanyBlacklistMapper companyBlacklistMapper,
                          MarketJobReportMapper jobReportMapper,
                          UserMapper userMapper,
+                         ResumeMapper resumeMapper,
                          ObjectMapper objectMapper) {
         this.jobMapper = jobMapper;
         this.favoriteMapper = favoriteMapper;
@@ -67,8 +73,10 @@ public class MarketService {
         this.applyMapper = applyMapper;
         this.conversationMapper = conversationMapper;
         this.blacklistMapper = blacklistMapper;
+        this.companyBlacklistMapper = companyBlacklistMapper;
         this.jobReportMapper = jobReportMapper;
         this.userMapper = userMapper;
+        this.resumeMapper = resumeMapper;
         this.objectMapper = objectMapper;
     }
 
@@ -514,36 +522,81 @@ public class MarketService {
 
     // ---------- 投递 ----------
 
+    /** 校验所选简历归属当前用户，返回简历实体；resumeId 为空时返回 null。 */
+    private Resume requireOwnResume(Long resumeId) {
+        if (resumeId == null) {
+            return null;
+        }
+        Resume resume = resumeMapper.selectById(resumeId);
+        if (resume == null) {
+            throw BizException.param("简历不存在，请重新选择");
+        }
+        if (!Objects.equals(resume.getUserId(), UserContext.getUserId())) {
+            throw BizException.forbidden("无权使用该简历");
+        }
+        return resume;
+    }
+
     /** 投递岗位：仅 published；一人一岗一条（uk 兜底）；同时创建与企业的一对一会话。
-     *  与 AIjianLi 一致：投递即默认建立会话。 */
+     *  与 AIjianLi 一致：投递即默认建立会话。
+     *  已投递但被拒绝（rejected）时可使用新简历重新投递（复用原记录，更新状态与简历）。 */
     @Transactional
     public ApplyVO apply(ApplyRequest req) {
         Long uid = requireLogin();
         if (req.getJobId() == null) {
             throw BizException.param("请选择岗位");
         }
+        if (req.getResumeId() == null) {
+            throw BizException.param("请选择用于投递的简历");
+        }
+        Resume resume = requireOwnResume(req.getResumeId());
+        if (resume == null) {
+            throw BizException.param("请选择用于投递的简历");
+        }
         MarketJob job = requirePublished(req.getJobId());
         if (Objects.equals(job.getCompanyId(), uid)) {
             throw BizException.param("不能投递自己发布的岗位");
+        }
+        // 企业拉黑求职者：拉黑期间禁止投递该企业岗位；移出黑名单后恢复正常投递
+        if (companyBlacklistMapper.selectCount(Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                .eq(MarketCompanyBlacklist::getCompanyId, job.getCompanyId())
+                .eq(MarketCompanyBlacklist::getStudentId, uid)) > 0) {
+            throw BizException.param("你已被该企业拉黑，暂无法投递该岗位");
         }
         MarketApply exist = applyMapper.selectOne(Wrappers.<MarketApply>lambdaQuery()
                 .eq(MarketApply::getUserId, uid)
                 .eq(MarketApply::getJobId, job.getId()));
         if (exist != null) {
+            // 被拒绝或已撤回的记录允许重新投递：复用原记录，状态回到「待查看」，更新简历与投递时间
+            if (MarketConstants.APPLY_REJECTED.equals(exist.getStatus())
+                    || MarketConstants.APPLY_WITHDRAWN.equals(exist.getStatus())) {
+                checkProfileComplete(uid);
+                exist.setResumeId(resume.getId());
+                // 冗余投递时简历快照：即使求职者之后删除简历，企业端仍可查看投递时的简历
+                exist.setResumeFileName(resume.getFileName());
+                exist.setResumeRawText(resume.getRawText());
+                exist.setApplyCount(exist.getApplyCount() == null ? 2 : exist.getApplyCount() + 1);
+                exist.setStatus(MarketConstants.APPLY_SUBMITTED);
+                exist.setApplyAt(LocalDateTime.now());
+                exist.setLastUpdateAt(LocalDateTime.now());
+                exist.setNote(null);
+                applyMapper.updateById(exist);
+                // 岗位投递数仅在首次投递时累计，重新投递不重复计数
+                ensureConversation(uid, job.getCompanyId(), job.getId());
+                return toApplyVO(exist);
+            }
             return toApplyVO(exist);
         }
-        // 校验求职者资料完整性（学校/专业/电话）
-        User student = userMapper.selectById(uid);
-        if (student == null) {
-            throw BizException.unauthorized("用户不存在");
-        }
-        if (isBlank(student.getSchool()) || isBlank(student.getMajor()) || isBlank(student.getPhone())) {
-            throw BizException.param("请先完善个人资料（学校/专业/联系电话）再投递");
-        }
+        checkProfileComplete(uid);
 
         MarketApply apply = new MarketApply();
         apply.setUserId(uid);
         apply.setJobId(job.getId());
+        apply.setResumeId(resume.getId());
+        // 冗余投递时简历快照：即使求职者之后删除简历，企业端仍可查看投递时的简历
+        apply.setResumeFileName(resume.getFileName());
+        apply.setResumeRawText(resume.getRawText());
+        apply.setApplyCount(1);
         apply.setJobTitle(job.getTitle());
         apply.setCompanyId(job.getCompanyId());
         apply.setCompanyName(job.getCompanyName());
@@ -569,6 +622,17 @@ public class MarketService {
         jobMapper.updateById(job);
         ensureConversation(uid, job.getCompanyId(), job.getId());
         return toApplyVO(apply);
+    }
+
+    private void checkProfileComplete(Long uid) {
+        // 校验求职者资料完整性（学校/专业/电话）
+        User student = userMapper.selectById(uid);
+        if (student == null) {
+            throw BizException.unauthorized("用户不存在");
+        }
+        if (isBlank(student.getSchool()) || isBlank(student.getMajor()) || isBlank(student.getPhone())) {
+            throw BizException.param("请先完善个人资料（学校/专业/联系电话）再投递");
+        }
     }
 
     /** 我的投递：可按状态筛选（submitted/viewed/interview_invited/hired/rejected/withdrawn）。 */
@@ -714,14 +778,21 @@ public class MarketService {
             vo.setFollowed(followMapper.selectCount(Wrappers.<MarketFollow>lambdaQuery()
                     .eq(MarketFollow::getUserId, uid)
                     .eq(MarketFollow::getCompanyId, j.getCompanyId())) > 0);
-            vo.setApplied(applyMapper.selectCount(Wrappers.<MarketApply>lambdaQuery()
+            // rejected（被拒）状态不算已投递，允许重新投递
+            MarketApply myApply = applyMapper.selectOne(Wrappers.<MarketApply>lambdaQuery()
                     .eq(MarketApply::getUserId, uid)
-                    .eq(MarketApply::getJobId, j.getId())) > 0);
+                    .eq(MarketApply::getJobId, j.getId()));
+            if (myApply != null) {
+                vo.setAppliedStatus(myApply.getStatus());
+                // rejected（被拒）/ withdrawn（已撤回）均不算已投递，允许再次投递
+                vo.setApplied(!MarketConstants.APPLY_REJECTED.equals(myApply.getStatus())
+                        && !MarketConstants.APPLY_WITHDRAWN.equals(myApply.getStatus()));
+            }
         }
         return vo;
     }
 
-    /** 投递记录转 VO（含学生资料）。 */
+    /** 投递记录转 VO（含学生资料），并附带投递时选择的简历信息。 */
     private ApplyVO toApplyVO(MarketApply a) {
         ApplyVO vo = new ApplyVO();
         vo.setId(a.getId());
@@ -740,6 +811,22 @@ public class MarketService {
         vo.setApplyAt(a.getApplyAt());
         vo.setLastUpdateAt(a.getLastUpdateAt());
         vo.setNote(a.getNote());
+        vo.setResumeId(a.getResumeId());
+        vo.setApplyCount(a.getApplyCount());
+        String fn = a.getResumeFileName();
+        String raw = a.getResumeRawText();
+        if (fn == null && raw == null) {
+            // 旧数据兼容：投递时未冗余快照的记录，回退实时读取 resume 表
+            if (a.getResumeId() != null) {
+                Resume resume = resumeMapper.selectById(a.getResumeId());
+                if (resume != null) {
+                    fn = resume.getFileName();
+                    raw = resume.getRawText();
+                }
+            }
+        }
+        vo.setResumeFileName(fn);
+        vo.setResumeRawText(raw);
         User student = userMapper.selectById(a.getUserId());
         if (student != null) {
             vo.setStudentName(student.getNickname());

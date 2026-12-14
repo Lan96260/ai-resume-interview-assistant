@@ -8,6 +8,8 @@ import com.example.ai_interview.auth.UserVO;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.UserContext;
 import com.example.ai_interview.forum.PageResult;
+import com.example.ai_interview.resume.Resume;
+import com.example.ai_interview.resume.ResumeMapper;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -40,9 +42,11 @@ public class MarketCompanyService {
     private final MarketFavoriteMapper favoriteMapper;
     private final MarketCandidateFavoriteMapper candidateFavoriteMapper;
     private final MarketUserBlacklistMapper blacklistMapper;
+    private final MarketCompanyBlacklistMapper companyBlacklistMapper;
     private final MarketConversationMapper conversationMapper;
     private final MarketChatMessageMapper messageMapper;
     private final UserMapper userMapper;
+    private final ResumeMapper resumeMapper;
     private final ObjectMapper objectMapper;
 
     public MarketCompanyService(MarketJobMapper jobMapper,
@@ -52,9 +56,11 @@ public class MarketCompanyService {
                                 MarketFavoriteMapper favoriteMapper,
                                 MarketCandidateFavoriteMapper candidateFavoriteMapper,
                                 MarketUserBlacklistMapper blacklistMapper,
+                                MarketCompanyBlacklistMapper companyBlacklistMapper,
                                 MarketConversationMapper conversationMapper,
                                 MarketChatMessageMapper messageMapper,
                                 UserMapper userMapper,
+                                ResumeMapper resumeMapper,
                                 ObjectMapper objectMapper) {
         this.jobMapper = jobMapper;
         this.applyMapper = applyMapper;
@@ -63,9 +69,11 @@ public class MarketCompanyService {
         this.favoriteMapper = favoriteMapper;
         this.candidateFavoriteMapper = candidateFavoriteMapper;
         this.blacklistMapper = blacklistMapper;
+        this.companyBlacklistMapper = companyBlacklistMapper;
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
         this.userMapper = userMapper;
+        this.resumeMapper = resumeMapper;
         this.objectMapper = objectMapper;
     }
 
@@ -391,7 +399,7 @@ public class MarketCompanyService {
 
     // ---------- 人才市场 ----------
 
-    /** 求职者列表（人才市场）：展示求职者公开资料，可按昵称/学校/专业/技能关键词搜索。 */
+    /** 求职者列表（人才市场）：展示求职者公开资料（已拉黑的求职者不再展示），可按昵称/学校/专业/技能关键词搜索。 */
     public PageResult<CandidateVO> candidatesMarket(String keyword, Long favorite,
                                                     int page, int size) {
         Long uid = companyId();
@@ -401,9 +409,11 @@ public class MarketCompanyService {
         if (kw != null && kw.length() > 50) {
             throw BizException.param("搜索关键词最多 50 字");
         }
+        Set<Long> blackIds = companyBlacklistIds(uid);
         var wrapper = Wrappers.<User>lambdaQuery()
                 .eq(User::getRole, "user")
                 .eq(User::getStatus, "active")
+                .notIn(!blackIds.isEmpty(), User::getId, blackIds)
                 .and(kw != null && !kw.isEmpty(), w -> w
                         .like(User::getNickname, kw).or()
                         .like(User::getSchool, kw).or()
@@ -418,6 +428,7 @@ public class MarketCompanyService {
             wrapper = Wrappers.<User>lambdaQuery()
                     .eq(User::getRole, "user")
                     .in(User::getId, favIds.isEmpty() ? List.of(-1L) : new ArrayList<>(favIds))
+                    .notIn(!blackIds.isEmpty(), User::getId, blackIds)
                     .orderByDesc(User::getCreatedAt);
             p = userMapper.selectPage(new Page<>(page, size), wrapper);
         }
@@ -427,7 +438,7 @@ public class MarketCompanyService {
         return new PageResult<>(records, p.getTotal(), page, size);
     }
 
-    /** 求职者详情（人才市场）：公开资料 + 在招相关统计 + 是否已收藏。 */
+    /** 求职者详情（人才市场）：公开资料 + 在招相关统计 + 是否已收藏 + 是否已被拉黑。 */
     public Map<String, Object> candidateDetail(Long userId) {
         Long uid = companyId();
         User student = userMapper.selectById(userId);
@@ -440,10 +451,80 @@ public class MarketCompanyService {
         m.put("favorited", candidateFavoriteMapper.selectCount(Wrappers.<MarketCandidateFavorite>lambdaQuery()
                 .eq(MarketCandidateFavorite::getCompanyId, uid)
                 .eq(MarketCandidateFavorite::getStudentId, userId)) > 0);
+        m.put("blacklisted", companyBlacklistMapper.selectCount(Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                .eq(MarketCompanyBlacklist::getCompanyId, uid)
+                .eq(MarketCompanyBlacklist::getStudentId, userId)) > 0);
         m.put("appliedJobs", applyMapper.selectCount(Wrappers.<MarketApply>lambdaQuery()
                 .eq(MarketApply::getCompanyId, uid)
                 .eq(MarketApply::getUserId, userId)));
         return m;
+    }
+
+    // ---------- 企业拉黑求职者（黑名单管理） ----------
+
+    /** 将求职者加入黑名单（幂等）：加入后该求职者不再出现在本企业的人才市场。 */
+    @Transactional
+    public boolean blacklistCandidate(Long userId) {
+        Long uid = companyId();
+        User student = userMapper.selectById(userId);
+        if (student == null || !"user".equals(student.getRole())) {
+            throw BizException.param("求职者不存在");
+        }
+        MarketCompanyBlacklist exist = companyBlacklistMapper.selectOne(
+                Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                        .eq(MarketCompanyBlacklist::getCompanyId, uid)
+                        .eq(MarketCompanyBlacklist::getStudentId, userId));
+        if (exist != null) {
+            return false;
+        }
+        MarketCompanyBlacklist b = new MarketCompanyBlacklist();
+        b.setCompanyId(uid);
+        b.setStudentId(userId);
+        b.setCreatedAt(LocalDateTime.now());
+        companyBlacklistMapper.insert(b);
+        return true;
+    }
+
+    /** 黑名单列表（企业端）分页：展示被本企业拉黑的求职者公开资料。 */
+    public PageResult<CandidateVO> candidateBlacklist(int page, int size) {
+        Long uid = companyId();
+        page = Math.max(1, page);
+        size = Math.min(50, Math.max(1, size));
+        Page<MarketCompanyBlacklist> p = companyBlacklistMapper.selectPage(new Page<>(page, size),
+                Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                        .eq(MarketCompanyBlacklist::getCompanyId, uid)
+                        .orderByDesc(MarketCompanyBlacklist::getCreatedAt));
+        List<Long> ids = p.getRecords().stream().map(MarketCompanyBlacklist::getStudentId).toList();
+        List<CandidateVO> records = Collections.emptyList();
+        if (!ids.isEmpty()) {
+            Map<Long, User> userMap = userMapper.selectBatchIds(ids).stream()
+                    .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a, LinkedHashMap::new));
+            records = ids.stream()
+                    .filter(userMap::containsKey)
+                    .map(id -> toCandidateVO(userMap.get(id), uid))
+                    .collect(Collectors.toList());
+        }
+        return new PageResult<>(records, p.getTotal(), page, size);
+    }
+
+    /** 批量移出黑名单（仅限本企业拉黑的数据），返回成功移出条数。 */
+    @Transactional
+    public int removeBlacklist(List<Long> studentIds) {
+        Long uid = companyId();
+        if (studentIds == null || studentIds.isEmpty()) {
+            throw BizException.param("请选择要移出的求职者");
+        }
+        return companyBlacklistMapper.delete(Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                .eq(MarketCompanyBlacklist::getCompanyId, uid)
+                .in(MarketCompanyBlacklist::getStudentId, studentIds));
+    }
+
+    private Set<Long> companyBlacklistIds(Long uid) {
+        return companyBlacklistMapper.selectList(Wrappers.<MarketCompanyBlacklist>lambdaQuery()
+                        .eq(MarketCompanyBlacklist::getCompanyId, uid))
+                .stream()
+                .map(MarketCompanyBlacklist::getStudentId)
+                .collect(Collectors.toSet());
     }
 
     /** 收藏/取消收藏候选人（幂等切换），返回当前是否已收藏。 */
@@ -640,6 +721,22 @@ public class MarketCompanyService {
         vo.setApplyAt(a.getApplyAt());
         vo.setLastUpdateAt(a.getLastUpdateAt());
         vo.setNote(a.getNote());
+        // 投递时选择的简历信息（企业端「查看资料」展示）：优先用投递时冗余的快照，旧数据回退实时读取 resume 表
+        vo.setResumeId(a.getResumeId());
+        vo.setApplyCount(a.getApplyCount());
+        String fn = a.getResumeFileName();
+        String raw = a.getResumeRawText();
+        if (fn == null && raw == null) {
+            if (a.getResumeId() != null) {
+                Resume resume = resumeMapper.selectById(a.getResumeId());
+                if (resume != null) {
+                    fn = resume.getFileName();
+                    raw = resume.getRawText();
+                }
+            }
+        }
+        vo.setResumeFileName(fn);
+        vo.setResumeRawText(raw);
         User student = userMapper.selectById(a.getUserId());
         if (student != null) {
             vo.setStudentName(student.getNickname());

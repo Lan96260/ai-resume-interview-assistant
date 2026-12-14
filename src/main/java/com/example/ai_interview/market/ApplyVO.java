@@ -30,6 +30,16 @@ public class ApplyVO {
     private LocalDateTime lastUpdateAt;
     private String note;
 
+    /** 投递时选择的简历 id（resume 表） */
+    private Long resumeId;
+    /** 投递时选择的简历文件名 */
+    private String resumeFileName;
+    /** 投递时选择的简历内容（raw_text，企业端查看资料时展示） */
+    private String resumeRawText;
+
+    /** 投递次数（撤回/被拒后再次投递 +1，企业端可见「第 N 次投递」） */
+    private Integer applyCount;
+
     public Long getId() {
         return id;
     }
@@ -188,5 +198,37 @@ public class ApplyVO {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public Long getResumeId() {
+        return resumeId;
+    }
+
+    public void setResumeId(Long resumeId) {
+        this.resumeId = resumeId;
+    }
+
+    public String getResumeFileName() {
+        return resumeFileName;
+    }
+
+    public void setResumeFileName(String resumeFileName) {
+        this.resumeFileName = resumeFileName;
+    }
+
+    public String getResumeRawText() {
+        return resumeRawText;
+    }
+
+    public void setResumeRawText(String resumeRawText) {
+        this.resumeRawText = resumeRawText;
+    }
+
+    public Integer getApplyCount() {
+        return applyCount;
+    }
+
+    public void setApplyCount(Integer applyCount) {
+        this.applyCount = applyCount;
     }
 }

@@ -30,7 +30,12 @@ public class AuthService {
         User exist = userMapper.selectOne(
                 Wrappers.<User>lambdaQuery().eq(User::getEmail, req.getEmail().trim().toLowerCase()));
         if (exist != null) {
-            throw BizException.param("该邮箱已注册");
+            if ("deleted".equals(exist.getStatus())) {
+                // 已注销 / 被管理员删除的账号：允许再次注册为全新账号，物理删除旧账号行，旧数据不再与新账号关联
+                userMapper.deleteById(exist.getId());
+            } else {
+                throw BizException.param("该邮箱已注册");
+            }
         }
         // 角色解析：仅支持 user（求职者）/ company（企业），非法或空时默认求职者
         String role = req.getRole() == null ? Roles.USER : req.getRole().trim();
@@ -87,6 +92,54 @@ public class AuthService {
         if (user == null) {
             throw BizException.unauthorized("用户不存在");
         }
+        if ("deleted".equals(user.getStatus()) || "banned".equals(user.getStatus())) {
+            throw BizException.unauthorized("账号已被删除或封禁");
+        }
+        return UserVO.from(user);
+    }
+
+    /**
+     * 修改密码：校验原密码后更新为新密码，用户在新密码生效后使用新密码登录。
+     */
+    public void changePassword(Long userId, PasswordChangeRequest req) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.unauthorized("用户不存在");
+        }
+        if (!encoder.matches(req.getOldPassword(), user.getPasswordHash())) {
+            throw BizException.param("原密码不正确");
+        }
+        if (req.getOldPassword().equals(req.getNewPassword())) {
+            throw BizException.param("新密码不能与原密码相同");
+        }
+        user.setPasswordHash(encoder.encode(req.getNewPassword()));
+        userMapper.updateById(user);
+    }
+
+    /**
+     * 修改邮箱：需输入当前登录邮箱（旧邮箱）验证；新邮箱不能与其他账号重复。
+     * 修改后返回新的用户视图，原 token 仍有效。
+     */
+    public UserVO changeEmail(Long userId, EmailChangeRequest req) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw BizException.unauthorized("用户不存在");
+        }
+        String oldEmail = req.getOldEmail().trim().toLowerCase();
+        if (!oldEmail.equals(user.getEmail())) {
+            throw BizException.param("当前登录邮箱（旧邮箱）不正确");
+        }
+        String newEmail = req.getNewEmail().trim().toLowerCase();
+        if (newEmail.equals(user.getEmail())) {
+            throw BizException.param("新邮箱与原邮箱相同");
+        }
+        User exist = userMapper.selectOne(
+                Wrappers.<User>lambdaQuery().eq(User::getEmail, newEmail));
+        if (exist != null && !exist.getId().equals(userId)) {
+            throw BizException.param("该邮箱已被其他账号使用");
+        }
+        user.setEmail(newEmail);
+        userMapper.updateById(user);
         return UserVO.from(user);
     }
 

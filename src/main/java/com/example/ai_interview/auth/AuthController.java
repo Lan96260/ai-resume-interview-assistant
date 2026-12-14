@@ -38,6 +38,19 @@ public class AuthController {
         return Result.ok(authService.me(UserContext.getUserId()));
     }
 
+    /** 修改密码：校验原密码，更新为新密码。 */
+    @PostMapping("/password")
+    public Result<Void> changePassword(@Valid @RequestBody PasswordChangeRequest req) {
+        authService.changePassword(UserContext.getUserId(), req);
+        return Result.ok();
+    }
+
+    /** 修改邮箱：校验当前密码，防止账号被他人篡改。 */
+    @PostMapping("/email")
+    public Result<UserVO> changeEmail(@Valid @RequestBody EmailChangeRequest req) {
+        return Result.ok(authService.changeEmail(UserContext.getUserId(), req));
+    }
+
     /** 注销账号：软删除当前登录账号，注销后无法再登录 */
     @PostMapping("/deactivate")
     public Result<Void> deactivate() {
