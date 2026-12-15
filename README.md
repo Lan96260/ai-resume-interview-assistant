@@ -129,7 +129,7 @@ $env:DEEPSEEK_API_KEY="sk-...."          # 联想接入 AI；不填时 LLM_MOCK=
 
 | 地址 | 说明 |
 | --- | --- |
-| http://localhost:8081/ | 自动重定向到 `forum.html`（主应用） |
+| http://localhost:8081/ | 自动重定向到 `login.html`（登录 / 注册） |
 | http://localhost:8081/login.html | 登录 / 注册 |
 | http://localhost:8081/room.html | 语音模拟面试间 |
 | http://localhost:8081/swagger-ui.html | OpenAPI 接口文档 |
@@ -164,7 +164,7 @@ AI_Interview/
 │   └── infra/            # 冒烟接口
 ├── src/main/resources/
 │   ├── static/           # forum.html / login.html / room.html / cities.json
-│   ├── prompts/          # 8 个 LLM Prompt 模板（v1 版本）
+│   ├── prompts/          # 9 个 LLM Prompt 模板（v1 版本）
 │   └── application.yml
 ├── db/                   # schema + 市场 schema + 4 个演示种子
 ├── voice-service/        # FastAPI 语音侧车（ASR/TTS + Mock）

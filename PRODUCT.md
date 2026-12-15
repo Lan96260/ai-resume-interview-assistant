@@ -119,7 +119,7 @@
 - **安全**：BCrypt 密码哈希；JWT 72h；`JWT_SECRET` 未配置启动失败（fail-fast）；XSS 前端转义 + SQL 注入 `escapeLike` 转义；密钥仅环境变量注入且不入库。
 - **可用性**：Redis 不可用自动降级放行；语音侧车不可达自动 Mock；全流程中文提示与错误 toast。
 - **兼容性**：现代浏览器（Chrome/Edge 等），深色/浅色主题，前端原生无构建链（静态资源直接映射 `src/main/resources/static`）。
-- **可维护性**：模块化分包（auth/forum/interview/jd/market/resume…），统一 `Result` + 错误码 + 全局异常，8 个 Prompt 模板独立于业务代码外置维护。
+- **可维护性**：模块化分包（auth/forum/interview/jd/market/resume…），统一 `Result` + 错误码 + 全局异常，9 个 Prompt 模板独立于业务代码外置维护。
 
 ---
 
