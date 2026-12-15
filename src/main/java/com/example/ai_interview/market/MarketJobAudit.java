@@ -30,6 +30,9 @@ public class MarketJobAudit {
     /** low|medium|high 基于内容启发式判定 */
     private String risk;
 
+    /** AI 风险判定理由（高风险/中风险原因说明，管理员审核时可见） */
+    private String riskReason;
+
     /** pending|done */
     private String status;
 
@@ -105,6 +108,14 @@ public class MarketJobAudit {
 
     public void setRisk(String risk) {
         this.risk = risk;
+    }
+
+    public String getRiskReason() {
+        return riskReason;
+    }
+
+    public void setRiskReason(String riskReason) {
+        this.riskReason = riskReason;
     }
 
     public String getStatus() {

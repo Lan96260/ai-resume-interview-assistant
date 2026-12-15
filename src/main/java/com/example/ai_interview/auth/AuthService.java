@@ -3,6 +3,7 @@ package com.example.ai_interview.auth;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.JwtUtil;
+import com.example.ai_interview.common.UserAuditCleanupService;
 import com.example.ai_interview.market.MarketNoticeService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,13 +18,15 @@ public class AuthService {
     private final JwtUtil jwtUtil;
     private final BCryptPasswordEncoder encoder;
     private final MarketNoticeService noticeService;
+    private final UserAuditCleanupService auditCleanupService;
 
     public AuthService(UserMapper userMapper, JwtUtil jwtUtil, BCryptPasswordEncoder encoder,
-                       MarketNoticeService noticeService) {
+                       MarketNoticeService noticeService, UserAuditCleanupService auditCleanupService) {
         this.userMapper = userMapper;
         this.jwtUtil = jwtUtil;
         this.encoder = encoder;
         this.noticeService = noticeService;
+        this.auditCleanupService = auditCleanupService;
     }
 
     public UserVO register(RegisterRequest req) {
@@ -31,7 +34,8 @@ public class AuthService {
                 Wrappers.<User>lambdaQuery().eq(User::getEmail, req.getEmail().trim().toLowerCase()));
         if (exist != null) {
             if ("deleted".equals(exist.getStatus())) {
-                // 已注销 / 被管理员删除的账号：允许再次注册为全新账号，物理删除旧账号行，旧数据不再与新账号关联
+                // 已注销 / 被管理员删除的账号：允许再次注册为全新账号，物理删除旧账号行与其全部业务数据，旧数据不再与新账号关联
+                auditCleanupService.cleanupAllByUser(exist.getId());
                 userMapper.deleteById(exist.getId());
             } else {
                 throw BizException.param("该邮箱已注册");
@@ -157,6 +161,8 @@ public class AuthService {
         }
         user.setStatus("deleted");
         userMapper.updateById(user);
+        // 注销用户：全量级联清理其全部业务数据，管理员与其他用户不再看到该用户的任何信息
+        auditCleanupService.cleanupAllByUser(userId);
     }
 
     /**

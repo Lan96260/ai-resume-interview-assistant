@@ -5,11 +5,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.ai_interview.auth.User;
 import com.example.ai_interview.auth.UserMapper;
 import com.example.ai_interview.auth.UserVO;
+import com.example.ai_interview.ai.JsonGuard;
+import com.example.ai_interview.ai.PromptLoader;
 import com.example.ai_interview.common.BizException;
 import com.example.ai_interview.common.UserContext;
 import com.example.ai_interview.forum.PageResult;
 import com.example.ai_interview.resume.Resume;
 import com.example.ai_interview.resume.ResumeMapper;
+import jakarta.validation.constraints.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -35,9 +40,34 @@ import java.util.stream.Collectors;
 @Service
 public class MarketCompanyService {
 
+    private static final Logger log = LoggerFactory.getLogger(MarketCompanyService.class);
+
+    /** AI 风险维度枚举 -> 中文说明（job_risk_v1 prompt 定义），用于管理员审核队列的判定理由展示。 */
+    private static final Map<String, String> RISK_REASON_LABELS = Map.of(
+            "fee_charge", "违规收费",
+            "scam", "招聘诈骗",
+            "false_info", "虚假承诺",
+            "fake", "身份可疑");
+
+    /**
+     * 将理由文本中可能残留的英文枚举（fee_charge/scam/false_info/fake）翻译为中文。
+     * 兼容早期版本已入库的历史记录（当时以原始枚举持久化），供管理员审核队列展示兜底；幂等，中文文本不受影响。
+     */
+    public static String translateRiskReason(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return raw;
+        }
+        String text = raw;
+        for (Map.Entry<String, String> e : RISK_REASON_LABELS.entrySet()) {
+            text = text.replace(e.getKey(), e.getValue());
+        }
+        return text;
+    }
+
     private final MarketJobMapper jobMapper;
     private final MarketApplyMapper applyMapper;
     private final MarketJobAuditMapper auditMapper;
+    private final MarketJobReportMapper reportMapper;
     private final MarketFollowMapper followMapper;
     private final MarketFavoriteMapper favoriteMapper;
     private final MarketCandidateFavoriteMapper candidateFavoriteMapper;
@@ -48,10 +78,13 @@ public class MarketCompanyService {
     private final UserMapper userMapper;
     private final ResumeMapper resumeMapper;
     private final ObjectMapper objectMapper;
+    private final JsonGuard jsonGuard;
+    private final PromptLoader promptLoader;
 
     public MarketCompanyService(MarketJobMapper jobMapper,
                                 MarketApplyMapper applyMapper,
                                 MarketJobAuditMapper auditMapper,
+                                MarketJobReportMapper reportMapper,
                                 MarketFollowMapper followMapper,
                                 MarketFavoriteMapper favoriteMapper,
                                 MarketCandidateFavoriteMapper candidateFavoriteMapper,
@@ -61,10 +94,13 @@ public class MarketCompanyService {
                                 MarketChatMessageMapper messageMapper,
                                 UserMapper userMapper,
                                 ResumeMapper resumeMapper,
-                                ObjectMapper objectMapper) {
+                                ObjectMapper objectMapper,
+                                JsonGuard jsonGuard,
+                                PromptLoader promptLoader) {
         this.jobMapper = jobMapper;
         this.applyMapper = applyMapper;
         this.auditMapper = auditMapper;
+        this.reportMapper = reportMapper;
         this.followMapper = followMapper;
         this.favoriteMapper = favoriteMapper;
         this.candidateFavoriteMapper = candidateFavoriteMapper;
@@ -75,6 +111,8 @@ public class MarketCompanyService {
         this.userMapper = userMapper;
         this.resumeMapper = resumeMapper;
         this.objectMapper = objectMapper;
+        this.jsonGuard = jsonGuard;
+        this.promptLoader = promptLoader;
     }
 
     // ---------- 企业资料 ----------
@@ -210,7 +248,7 @@ public class MarketCompanyService {
         return new MarketJobConverter(objectMapper).toFullVO(job);
     }
 
-    /** 编辑草稿/被驳回岗位（published 不允许直接编辑，需先下架）。 */
+    /** 编辑草稿/被驳回/已下架岗位（published 不允许直接编辑，需先下架）。 */
     public JobVO updateJob(Long jobId, JobCreateRequest req) {
         Long uid = companyId();
         MarketJob job = jobMapper.selectById(jobId);
@@ -218,8 +256,9 @@ public class MarketCompanyService {
             throw BizException.forbidden("无权修改该岗位");
         }
         if (!MarketConstants.JOB_DRAFT.equals(job.getStatus())
-                && !MarketConstants.JOB_REJECTED.equals(job.getStatus())) {
-            throw BizException.param("仅草稿或被驳回的岗位可编辑，请先下架在招岗位");
+                && !MarketConstants.JOB_REJECTED.equals(job.getStatus())
+                && !MarketConstants.JOB_OFFLINE.equals(job.getStatus())) {
+            throw BizException.param("仅草稿、被驳回或已下架的岗位可编辑，请先下架在招岗位");
         }
         applyRequest(job, req);
         job.setUpdatedAt(LocalDateTime.now());
@@ -252,7 +291,9 @@ public class MarketCompanyService {
         audit.setCategory(job.getCategory());
         audit.setSubmitAt(LocalDateTime.now());
         audit.setStatus("pending");
-        audit.setRisk(riskLevel(job));
+        RiskVerdict verdict = riskLevel(job);
+        audit.setRisk(verdict.risk);
+        audit.setRiskReason(verdict.reason);
         auditMapper.insert(audit);
 
         job.setStatus(MarketConstants.JOB_PENDING);
@@ -277,6 +318,31 @@ public class MarketCompanyService {
         job.setUpdatedAt(LocalDateTime.now());
         jobMapper.updateById(job);
         return new MarketJobConverter(objectMapper).toFullVO(job);
+    }
+
+    /** 删除岗位：清理该岗位的投递/收藏/审核记录/举报记录，并将关联会话的岗位引用置空（保留求企聊天）。 */
+    @Transactional
+    public void deleteJob(Long jobId) {
+        Long uid = companyId();
+        MarketJob job = jobMapper.selectById(jobId);
+        if (job == null || !job.getCompanyId().equals(uid)) {
+            throw BizException.forbidden("无权删除该岗位");
+        }
+        applyMapper.delete(Wrappers.<MarketApply>lambdaQuery()
+                .eq(MarketApply::getJobId, jobId));
+        favoriteMapper.delete(Wrappers.<MarketFavorite>lambdaQuery()
+                .eq(MarketFavorite::getJobId, jobId));
+        auditMapper.delete(Wrappers.<MarketJobAudit>lambdaQuery()
+                .eq(MarketJobAudit::getJobId, jobId));
+        reportMapper.delete(Wrappers.<MarketJobReport>lambdaQuery()
+                .eq(MarketJobReport::getJobId, jobId));
+        List<MarketConversation> convs = conversationMapper.selectList(Wrappers.<MarketConversation>lambdaQuery()
+                .eq(MarketConversation::getJobId, jobId));
+        for (MarketConversation c : convs) {
+            c.setJobId(null);
+            conversationMapper.updateById(c);
+        }
+        jobMapper.deleteById(jobId);
     }
 
     // ---------- 候选人 ----------
@@ -637,23 +703,114 @@ public class MarketCompanyService {
         job.setHiringCount(Math.max(1, Math.min(99, hiring)));
     }
 
-    /** 简单启发式风控：命中关键词越多风险越高。 */
-    private String riskLevel(MarketJob job) {
+    /**
+     * 岗位风险档位（M5 合规审核）。
+     * <p>双通道：本地关键词即时拦截为底座，DeepSeek 审核（job_risk_v1）为主判定；
+     * AI 判定与本地档位取更高档，AI 不可用时自动降级到本地关键词规则。
+     * 返回判定结论与理由摘要，理由随审核记录持久化供系统管理员审核队列展示。</p>
+     */
+    private RiskVerdict riskLevel(MarketJob job) {
         String text = String.join(" ",
-                List.of(job.getTitle(), job.getDescription(), job.getTags() == null ? "" : job.getTags()));
-        int hits = 0;
+                List.of(nvl(job.getTitle()), nvl(job.getDescription()), nvl(job.getTags())));
+        List<String> hitKeywords = new ArrayList<>();
         for (String kw : MarketConstants.RISK_KEYWORDS) {
             if (text.contains(kw)) {
-                hits++;
+                hitKeywords.add(kw);
             }
         }
-        if (hits >= 2) {
-            return MarketConstants.RISK_HIGH;
+        String localRisk = hitKeywords.size() >= 2 ? MarketConstants.RISK_HIGH
+                : hitKeywords.size() == 1 ? MarketConstants.RISK_MEDIUM : MarketConstants.RISK_LOW;
+        JobRiskResult ai = null;
+        boolean aiUsed = false;
+        try {
+            String prompt = promptLoader.render("job_risk_v1", Map.of(
+                    "title", nvl(job.getTitle()),
+                    "workType", nvl(job.getWorkType()),
+                    "city", nvl(job.getCity()),
+                    "salary", nvl(job.getSalaryText()),
+                    "tags", nvl(job.getTags()),
+                    "requirements", nvl(job.getRequirements()),
+                    "description", nvl(job.getDescription())));
+            ai = jsonGuard.callJson(prompt, JobRiskResult.class, "job_risk");
+            if (ai != null && ai.risk != null
+                    && (MarketConstants.RISK_LOW.equals(ai.risk)
+                    || MarketConstants.RISK_MEDIUM.equals(ai.risk)
+                    || MarketConstants.RISK_HIGH.equals(ai.risk))) {
+                aiUsed = true;
+            }
+        } catch (Exception e) {
+            log.warn("job risk ai degraded to local keywords: {}", e.getMessage());
         }
-        if (hits == 1) {
-            return MarketConstants.RISK_MEDIUM;
+        String risk = aiUsed ? higherRisk(localRisk, ai.risk) : localRisk;
+        return new RiskVerdict(risk, buildRiskReason(hitKeywords, aiUsed ? ai : null));
+    }
+
+    /** 拼接 AI/本地关键词的判定理由，供管理员审核队列展示。 */
+    private String buildRiskReason(List<String> hitKeywords, JobRiskResult ai) {
+        List<String> parts = new ArrayList<>();
+        String local = null;
+        if (hitKeywords.isEmpty()) {
+            local = "本地关键词规则：未命中敏感关键词";
+        } else {
+            local = "本地关键词规则：命中「" + String.join("、", hitKeywords) + "」";
         }
-        return MarketConstants.RISK_LOW;
+        if (ai != null) {
+            if (ai.summary != null && !ai.summary.isBlank()) {
+                parts.add("AI 判定：" + ai.summary.trim());
+            }
+            if (ai.reasons != null && !ai.reasons.isEmpty()) {
+                List<String> labels = ai.reasons.stream()
+                        .map(r -> RISK_REASON_LABELS.getOrDefault(r, r))
+                        .toList();
+                parts.add("依据：" + String.join("；", labels));
+            }
+        }
+        if (parts.isEmpty()) {
+            return local;
+        }
+        return local + "；" + String.join("；", parts);
+    }
+
+    /** 岗位风险判定结论：档位 + 理由摘要。 */
+    private static class RiskVerdict {
+
+        final String risk;
+        final String reason;
+
+        RiskVerdict(String risk, String reason) {
+            this.risk = risk;
+            this.reason = reason;
+        }
+    }
+
+    /** AI 审核结果（job_risk_v1 输出契约）。 */
+    public static class JobRiskResult {
+
+        @NotNull
+        public String risk = "low";
+        public List<String> reasons = List.of();
+        public String summary = "";
+    }
+
+    /** 取两个风险档位中更高者：low < medium < high。 */
+    private String higherRisk(String a, String b) {
+        int ra = riskLevelOrder(a);
+        int rb = riskLevelOrder(b);
+        return ra >= rb ? a : b;
+    }
+
+    private int riskLevelOrder(String risk) {
+        if (MarketConstants.RISK_HIGH.equals(risk)) {
+            return 2;
+        }
+        if (MarketConstants.RISK_MEDIUM.equals(risk)) {
+            return 1;
+        }
+        return 0;
+    }
+
+    private static String nvl(String s) {
+        return s == null ? "" : s;
     }
 
     private String toJsonList(List<String> list) {

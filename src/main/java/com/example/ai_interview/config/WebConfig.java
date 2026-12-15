@@ -54,8 +54,8 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(org.springframework.web.servlet.config.annotation.ViewControllerRegistry registry) {
-        // 首页：static 目录无 index.html，将 "/" 重定向到论坛页，避免 NoResourceFoundException
-        registry.addViewController("/").setViewName("redirect:/forum.html");
+        // 首页：默认进入登录页；用户登录/选择游客后由 login.html 跳转到论坛页
+        registry.addViewController("/").setViewName("redirect:/login.html");
     }
 
     @Override

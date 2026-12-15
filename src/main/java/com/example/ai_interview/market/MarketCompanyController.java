@@ -3,6 +3,7 @@ package com.example.ai_interview.market;
 import com.example.ai_interview.auth.UserVO;
 import com.example.ai_interview.common.Result;
 import com.example.ai_interview.forum.PageResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -82,6 +83,13 @@ public class MarketCompanyController {
     @PostMapping("/jobs/{id}/offline")
     public Result<JobVO> offline(@PathVariable Long id) {
         return Result.ok(companyService.offline(id));
+    }
+
+    /** 删除岗位（同时清理其投递/收藏/审核/举报记录，关联会话保留）。 */
+    @DeleteMapping("/jobs/{id}")
+    public Result<Void> deleteJob(@PathVariable Long id) {
+        companyService.deleteJob(id);
+        return Result.ok();
     }
 
     /** 候选人列表。 */

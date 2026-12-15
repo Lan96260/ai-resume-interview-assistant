@@ -311,6 +311,7 @@ CREATE TABLE IF NOT EXISTS market_job_audit (
   category VARCHAR(32),
   submit_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   risk VARCHAR(16) DEFAULT 'medium' COMMENT 'low|medium|high 基于内容启发式判定',
+  risk_reason VARCHAR(1024) COMMENT 'AI 风险判定理由（admin 审核队列可见）',
   status VARCHAR(16) DEFAULT 'pending' COMMENT 'pending|done',
   result VARCHAR(16) COMMENT 'approved|rejected',
   description VARCHAR(512) COMMENT '管理员驳回理由/审核说明',

@@ -35,3 +35,28 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 运行日志 ###
+*.log
+bootrun_*.txt
+logs/
+
+### 数据库/Redis 运行产物 ###
+dump.rdb
+*.rdb
+
+### 临时文件-测试与调试 ###
+token.json
+job_id.txt
+tts_test.*
+verify_tts.py
+e2e_m4.py
+backup_*.sql
+verify/*.log
+voice-service/*.log
+__pycache__/
+
+### 前端构建中间产物 ###
+*.tsbuildinfo
+frontend/vite.config.d.ts
+frontend/vite.config.js

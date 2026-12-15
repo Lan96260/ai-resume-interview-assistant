@@ -318,9 +318,31 @@
   table.stats td, table.stats th { border: 1px solid var(--line); padding: 5px 7px; text-align: left; white-space: nowrap; }
   table.stats th { color: var(--muted); background: var(--panel2); }
   .kpis { display: flex; gap: 12px; flex-wrap: wrap; }
-  .kpi { flex: 1; min-width: 140px; background: var(--panel2); border-radius: 10px; padding: 12px; border: 1px solid var(--line); }
-  .kpi .n { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .kpi { flex: 1; min-width: 140px; background: var(--panel2); border-radius: 10px; padding: 12px; border: 1px solid var(--line); transition: border-color .15s; }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi .n { font-size: 20px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
   .kpi .l { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .stat-title { margin-top: 18px; }
+  .st-head { display: flex; align-items: center; gap: 10px; }
+  .st-total { font-size: 11px; color: var(--muted); margin-left: auto; }
+  .stats-models { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 10px; }
+  @media (max-width: 760px) { .stats-models { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 460px) { .stats-models { grid-template-columns: 1fr; } }
+  .stat-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; transition: border-color .15s, box-shadow .15s; }
+  .stat-card:hover { border-color: var(--accent); box-shadow: 0 4px 12px rgba(31,42,61,.08); }
+  .stat-card.is-summary { background: var(--panel); border-style: solid; }
+  .sc-top { display: flex; align-items: center; gap: 7px; }
+  .sc-ico { font-size: 14px; line-height: 1; }
+  .sc-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-tag { flex: none; font-size: 10px; line-height: 1; background: rgba(47,124,246,.1); color: var(--accent); border-radius: 4px; padding: 2px 5px; }
+  .sc-pct { font-size: 11px; font-weight: 700; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .sc-main { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+  .sc-amt { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .sc-meta { font-size: 11px; color: var(--muted); }
+  .sc-bar { height: 5px; border-radius: 3px; background: var(--line); margin-top: 10px; overflow: hidden; }
+  .sc-bar i { display: block; height: 100%; border-radius: 3px; }
+  .sc-foot { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--muted); margin-top: 8px; gap: 6px; font-variant-numeric: tabular-nums; }
+  .sc-foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 10px 6px 0; border-bottom: 1px solid var(--line); }
   .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
   .chart .bar { width: 100%; max-width: 26px; background: linear-gradient(180deg, var(--accent2), var(--accent)); border-radius: 4px 4px 0 0; min-height: 2px; }
@@ -540,7 +562,7 @@
         <div class="nav-sub-item" data-view="chat" onclick="switchView('chat')">我的消息</div>
       </div>
     </div>
-    <!-- 管理员端：管理中心（用户管理/岗位审核/论坛管理/我的消息） -->
+    <!-- 管理员端：管理中心（用户管理/企业管理/论坛管理/我的消息） -->
     <div class="nav-group open hidden js-role-admin" id="navg-admin">
       <div class="nav-parent" onclick="toggleNav('admin')">
         <span class="nav-ico">🛡️</span>管理中心
@@ -548,7 +570,7 @@
       </div>
       <div class="nav-sub">
         <div class="nav-sub-item" data-view="ausers" onclick="switchView('ausers')">用户管理</div>
-        <div class="nav-sub-item" data-view="aaudits" onclick="switchView('aaudits')">岗位审核</div>
+        <div class="nav-sub-item" data-view="aaudits" onclick="switchView('aaudits')">企业管理</div>
         <div class="nav-sub-item" data-view="aforum" onclick="switchView('aforum')">论坛管理</div>
         <div class="nav-sub-item" data-view="chat" onclick="switchView('chat')">我的消息</div>
       </div>
@@ -664,7 +686,7 @@
       <input id="f-job" type="text" placeholder="如：后端开发" style="width:100%;">
       <label>所在城市（默认预填你关注的第一个城市）</label>
       <div class="row">
-        <select id="f-prov" class="wide" style="flex:1;" onchange="syncPostCity()"></select>
+        <select id="f-prov" class="wide" style="flex:1;" onchange="onProvChange()"></select>
         <select id="f-city" class="wide" style="flex:1;" onchange="syncPostCity()"></select>
       </div>
       <label>标题</label>
@@ -863,16 +885,32 @@
   <!-- ============ 成本看板视图 ============ -->
   <section id="view-stats" class="hidden">
     <div class="card">
-      <h2>AI 调用成本看板</h2>
+      <div class="detail-head">
+        <h2 style="margin:0;">AI 调用成本看板</h2>
+        <span id="stats-updated" style="font-size:11px;color:var(--muted);margin-left:auto;"></span>
+      </div>
       <div class="kpis" id="kpis"></div>
+      <div class="stat-title">
+        <div class="st-head"><h3 style="margin:0;font-size:14px;">模型成本构成</h3><span id="stats-models-total" class="st-total"></span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">按各模型累计估算金额占比排列，色点与下方趋势图颜色一一对应。</div>
+      </div>
+      <div id="stats-models" class="stats-models"></div>
+      <div class="card" id="stats-trend-wrap" style="margin-top:14px;padding:12px 14px;">
+        <div class="row" style="gap:8px;align-items:center;margin-bottom:4px;">
+          <h3 style="margin:0;font-size:14px;">各模型调用趋势（近 14 天）</h3>
+          <div id="stats-trend-legend" style="font-size:11px;color:var(--muted);display:flex;gap:12px;flex:1;justify-content:flex-end;"></div>
+        </div>
+        <div id="stats-trend"></div>
+      </div>
       <div style="margin-top:12px; overflow:auto;">
         <table class="stats"><thead>
           <tr><th>#</th><th>场景</th><th>模型</th><th>输入 tokens</th><th>输出 tokens</th><th>耗时 ms</th><th>成功</th><th>估算金额(元)</th><th>时间</th></tr>
         </thead><tbody id="stats-body"></tbody></table>
       </div>
       <p style="font-size:11px;color:var(--muted);margin-top:10px;">
-        定价约定：deepseek-chat 输入 ¥2/M、输出 ¥8/M；deepseek-reasoner 输入 ¥4/M、输出 ¥16/M；
-        ASR ¥0.02/秒、TTS ¥0.008/字符。一场 15 分钟面试估约 0.3～1 元，可满足验收 A12。
+        定价约定（阿里云百炼官方刊例价）：deepseek-chat 输入 ¥2/M、输出 ¥8/M；deepseek-reasoner 输入 ¥4/M、输出 ¥16/M；
+        deepseek-v4-pro 输入 ¥12/M、输出 ¥24/M；ASR(paraformer-realtime-v2) ¥0.00024/秒、
+        TTS cosyvoice-v2 ¥0.0002/字符、cosyvoice-v3.5-flash ¥0.00008/字符。金额 = 刊例价 × 实际用量（估算）。
       </p>
     </div>
   </section>
@@ -1273,11 +1311,11 @@
     </div>
   </section>
 
-  <!-- ============ 岗位审核（管理员 · 与用户管理同级） ============ -->
+  <!-- ============ 企业管理（管理员 · 与用户管理同级） ============ -->
   <section id="view-aaudits" class="hidden">
     <div class="card">
       <div class="detail-head">
-        <h2 style="margin:0;">岗位审核</h2>
+        <h2 style="margin:0;">企业管理</h2>
         <div class="row" id="mk-aud-status" style="gap:6px;margin-left:auto;">
           <span class="pill active" data-sts="pending" onclick="mkAudStatus('pending')">待审核</span>
           <span class="pill" data-sts="done" onclick="mkAudStatus('done')">已处理</span>
@@ -1679,8 +1717,8 @@
           </select>
           <select id="mkj-cat" class="wide"></select>
           <div class="row">
-            <input id="mkj-smin" type="number" min="0" placeholder="最低薪资" style="flex:1;">
-            <input id="mkj-smax" type="number" min="0" placeholder="最高薪资" style="flex:1;">
+            <input id="mkj-smin" type="number" min="1" placeholder="最低薪资" style="flex:1;" onchange="mkValidateSalary()">
+            <input id="mkj-smax" type="number" min="1" placeholder="最高薪资" style="flex:1;" onchange="mkValidateSalary()">
             <select id="mkj-unit" class="wide" style="flex:1;">
               <option value="/时">/时</option>
               <option value="/天">/天</option>
@@ -1688,8 +1726,11 @@
               <option value="/单">/单</option>
             </select>
           </div>
-          <input id="mkj-city" type="text" placeholder="城市（如：杭州）" style="width:100%;">
-          <input id="mkj-hiring" type="number" min="1" max="99" placeholder="招聘人数（1-99，默认1）" style="width:100%;">
+          <div class="row">
+            <select id="mkj-cprov" class="wide" style="flex:1;" onchange="mkFillCityFromProv()"></select>
+            <select id="mkj-ccity" class="wide" style="flex:1;"></select>
+          </div>
+          <input id="mkj-hiring" type="number" min="1" max="99" placeholder="招聘人数（1-99，默认1）" style="width:100%;" onchange="mkValidateHiring()">
         </div>
       </div>
     </div>
@@ -2705,6 +2746,11 @@ function preselectCity(fullName) {
   syncCityOptions();
   $('f-city').value = fullName;
 }
+function onProvChange() {
+  // 切换省份：先按所选省份刷新城市下拉，再同步已选省市
+  syncCityOptions();
+  syncPostCity();
+}
 function syncPostCity() {
   const p = $('f-prov').value;
   const c = $('f-city').value;
@@ -3477,15 +3523,126 @@ function goInterview() {
 }
 
 /* ================= 成本看板 ================= */
+const MODEL_COLORS = ['var(--accent)', 'var(--cyan)', 'var(--ok)', 'var(--orange)', 'var(--purple)', 'var(--pink)', 'var(--accent2)', 'var(--warn)'];
+const MODEL_ICONS = { 'deepseek-chat': '🧠', 'deepseek-reasoner': '🔎', 'deepseek-v4-pro': '⚡', 'cosyvoice-v2': '🎙️', 'cosyvoice-v3.5-flash': '🗣️', 'paraformer-realtime-v2': '🎧', 'unknown': '❔' };
+function fmtMoney(v) {
+  if (v === null || v === undefined || v === '' || isNaN(v)) return '—';
+  const n = Number(v);
+  if (n >= 1000) return n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+}
+function modelIcon(m) { return MODEL_ICONS[(m || '').toLowerCase()] || '🤖'; }
 async function loadStats() {
   const k = $('kpis');
   try {
     const s = await api('/ai/stats');
+    const byModel = s.byModel || [];
+    const balance = s.balance || [];
+    const total = Number(s.totalAmountYuan || 0);
+    const totalPct = total > 0 ? total : 1;
+
+    // 折线图模型颜色与模型卡一一对应（与 renderStatsTrend 相同的排序）
+    const trendModels = [];
+    for (const t of (s.trend || [])) for (const mk in (t.models || {})) if (!trendModels.includes(mk)) trendModels.push(mk);
+    trendModels.sort((a, b) => {
+      const pa = a.indexOf('deepseek-chat') === 0 ? 0 : a.indexOf('deepseek-reasoner') === 0 ? 1 : 10;
+      const pb = b.indexOf('deepseek-chat') === 0 ? 0 : b.indexOf('deepseek-reasoner') === 0 ? 1 : 10;
+      return pa !== pb ? pa - pb : a.localeCompare(b);
+    });
+    const colorOf = (m) => {
+      const idx = trendModels.indexOf(m);
+      return MODEL_COLORS[idx >= 0 ? idx % MODEL_COLORS.length : (byModel.findIndex(x => x.model === m) + 10) % MODEL_COLORS.length];
+    };
+
+    // 卡片排序：金额从高到低，保证「最高成本模型」优先可见
+    const sorted = byModel.slice().sort((a, b) => (Number(b.amountYuan) || 0) - (Number(a.amountYuan) || 0));
+    const maxCost = Math.max(...sorted.map(m => Number(m.amountYuan) || 0));
+
+    const modelCards = sorted.map((m) => {
+      const c = colorOf(m.model);
+      const amt = Number(m.amountYuan) || 0;
+      const pct = (amt / (maxCost || 1)) * 100;
+      const rate = m.successRate != null ? m.successRate : (m.calls ? ((m.success / m.calls) * 100).toFixed(1) + '%' : '0.00%');
+      const promptTk = m.promptTokens || 0;
+      const compTk = m.completionTokens || 0;
+      return `
+      <div class="stat-card">
+        <div class="sc-top">
+          <span class="sc-ico" style="color:${c};">${modelIcon(m.model)}</span>
+          <span class="sc-name" title="${esc(m.model)}">${esc(m.model)}</span>
+          <span class="sc-pct" style="color:${c};">${(total > 0 ? (amt / totalPct) * 100 : 0).toFixed(1)}%</span>
+        </div>
+        <div class="sc-main">
+          <div class="sc-amt">¥ ${fmtMoney(amt)}</div>
+          <div class="sc-meta">${m.calls||0} 次调用 · 成功 ${m.success||0}</div>
+        </div>
+        <div class="sc-bar"><i style="width:${Math.max(2, Math.min(100, pct))}%;background:${c};"></i></div>
+        <div class="sc-foot">
+          <span>成功率 ${rate}</span>
+          <span>↓${promptTk} / ↑${compTk} tokens</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    // 能力维度汇总卡（真实数据，按模型归类求和）：文本对话 / 语音识别 / 语音合成
+    const SUM_GROUPS = [
+      { key: 'llm', name: '文本对话', color: 'var(--accent)', ico: '💬',
+        match: m => /deepseek/i.test(m.model) },
+      { key: 'asr', name: '语音识别', color: 'var(--cyan)', ico: '🎧',
+        match: m => /paraformer/i.test(m.model) },
+      { key: 'tts', name: '语音合成', color: 'var(--orange)', ico: '🔊',
+        match: m => /cosyvoice/i.test(m.model) }
+    ];
+    const summaryCards = SUM_GROUPS.map((g) => {
+      const list = byModel.filter(m => g.match(m));
+      const calls = list.reduce((a, m) => a + (m.calls || 0), 0);
+      const success = list.reduce((a, m) => a + (m.success || 0), 0);
+      const amt = list.reduce((a, m) => a + (Number(m.amountYuan) || 0), 0);
+      const promptTk = list.reduce((a, m) => a + (m.promptTokens || 0), 0);
+      const compTk = list.reduce((a, m) => a + (m.completionTokens || 0), 0);
+      const pctBar = (amt / (maxCost || 1)) * 100;
+      const rate = calls ? ((success / calls) * 100).toFixed(1) + '%' : '0.00%';
+      return `
+      <div class="stat-card is-summary">
+        <div class="sc-top">
+          <span class="sc-ico" style="color:${g.color};">${g.ico}</span>
+          <span class="sc-name" title="${g.name}">${g.name}</span>
+          <span class="sc-tag">汇总</span>
+          <span class="sc-pct" style="color:${g.color};">${(total > 0 ? (amt / totalPct) * 100 : 0).toFixed(1)}%</span>
+        </div>
+        <div class="sc-main">
+          <div class="sc-amt">¥ ${fmtMoney(amt)}</div>
+          <div class="sc-meta">${calls} 次调用 · 成功 ${success}</div>
+        </div>
+        <div class="sc-bar"><i style="width:${Math.max(2, Math.min(100, pctBar))}%;background:${g.color};"></i></div>
+        <div class="sc-foot">
+          <span>成功率 ${rate}</span>
+          <span>↓${promptTk} / ↑${compTk} tokens</span>
+        </div>
+      </div>`;
+    }).join('');
+
+    // 余额卡：DeepSeek 账号余额
+    const balDeep = balance.find(b => (b.provider || '') !== 'bailian');
+    const balCard = (label, color, entry, hint) => {
+      const has = entry && entry.totalBalance != null && entry.totalBalance !== '';
+      const tip = !has ? hint : '';
+      return `<div class="kpi" style="cursor:default;">
+        <div class="n" style="color:${has ? color : 'var(--muted)'};">${has ? '¥ ' + entry.totalBalance : '未配置'}</div>
+        <div class="l">${label}${tip ? `<br><span style="font-size:10px;color:var(--muted);opacity:.75;">${tip}</span>` : ''}</div>
+      </div>`;
+    };
+
     k.innerHTML = `
       <div class="kpi"><div class="n">${s.totalCalls||0}</div><div class="l">总调用次数</div></div>
       <div class="kpi"><div class="n">${s.totalSuccess||0}</div><div class="l">成功次数</div></div>
-      <div class="kpi"><div class="n">${s.successRate||'0.00%'}</div><div class="l">成功率</div></div>
-      <div class="kpi"><div class="n" style="color:var(--warn);">¥ ${s.totalAmountYuan!=null?s.totalAmountYuan:0}</div><div class="l">累计估算金额</div></div>`;
+      <div class="kpi"><div class="n" style="color:var(--ok);">${s.successRate||'0.00%'}</div><div class="l">成功率</div></div>
+      <div class="kpi"><div class="n" style="color:var(--warn);">¥ ${fmtMoney(total)}</div><div class="l">累计估算金额（官方刊例价）</div></div>
+      ${balCard('DeepSeek 账号余额', 'var(--ok)', balDeep, '未配置 API Key')}`;
+    $('stats-updated').textContent = '更新于 ' + (s.updatedAt ? fmtTime(s.updatedAt) : fmtTime(new Date().toISOString()));
+    $('stats-models-total').textContent = '共 ' + byModel.length + ' 个模型 · 金额均按阿里云百炼官方刊例价由实际用量计算';
+    $('stats-models').innerHTML = modelCards + summaryCards || '<div class="empty" style="grid-column:1/-1;"><span>暂无调用记录（本页为离线演示模式时会有 mock 调用记录）</span></div>';
+    renderStatsTrend(s.trend || []);
     const rows = s.rows || [];
     $('stats-body').innerHTML = rows.slice(0, 50).map(r => `
       <tr><td>${r.id}</td><td>${esc(r.scene)}</td><td>${esc(r.model)}</td>
@@ -3496,6 +3653,68 @@ async function loadStats() {
   } catch (e) {
     k.innerHTML = `<div class="kpi"><div class="n">-</div><div class="l">加载失败</div></div>`;
   }
+}
+function esnum(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  return v;
+}
+/* 全模型折线图（原生 SVG，无第三方依赖） */
+function renderStatsTrend(trend) {
+  const box = $('stats-trend');
+  if (!box) return;
+  if (!trend || !trend.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px 0;">暂无趋势数据</div>'; return; }
+  const n = trend.length;
+  const modelKeys = [];
+  for (const t of trend) {
+    for (const mk in (t.models||{})) if (!modelKeys.includes(mk)) modelKeys.push(mk);
+  }
+  modelKeys.sort((a, b) => {
+    const pa = a.indexOf('deepseek-chat')===0 ? 0 : a.indexOf('deepseek-reasoner')===0 ? 1 : 10;
+    const pb = b.indexOf('deepseek-chat')===0 ? 0 : b.indexOf('deepseek-reasoner')===0 ? 1 : 10;
+    return pa !== pb ? pa - pb : a.localeCompare(b);
+  });
+  const colors = MODEL_COLORS;
+  const series = modelKeys.map((mk, i) => ({ k: mk, c: colors[i % colors.length], l: mk }));
+  /* 调用数归一到同一量程：以全部模型每日调用数的最大值为基准 */
+  let maxCalls = 0;
+  for (const t of trend) {
+    for (const sr of series) maxCalls = Math.max(maxCalls, ((t.models||{})[sr.k]||{}).calls||0);
+  }
+  if (maxCalls < 1) maxCalls = 1;
+  const w = 680, h = 216, pl = 44, pr = 14, pt = 14, pb = 24;
+  const iw = w - pl - pr, ih = h - pt - pb;
+  let g = '';
+  const yv = [0, 0.5, 1];
+  for (let i = 0; i < yv.length; i++) {
+    const y = pt + ih - ih * yv[i];
+    g += '<line x1="' + pl + '" y1="' + y.toFixed(1) + '" x2="' + (w - pr) + '" y2="' + y.toFixed(1) + '" stroke="var(--line)" stroke-width="1"></line>'
+      + '<text x="' + (pl - 7) + '" y="' + (y + 3).toFixed(1) + '" font-size="10" text-anchor="end" fill="var(--muted)">' + Math.round(yv[i] * maxCalls) + '</text>';
+  }
+  const step = Math.max(1, Math.round(n / 6));
+  for (let i = 0; i < n; i += step) {
+    const t = trend[i];
+    if (!t) continue;
+    const x = pl + iw * (i / (n - 1));
+    g += '<text x="' + x.toFixed(1) + '" y="' + (pt + ih + 14) + '" font-size="10" text-anchor="middle" fill="var(--muted)">' + esc(t.day) + '</text>';
+  }
+  let paths = '';
+  const last = trend[n - 1] || {};
+  for (let j = 0; j < series.length; j++) {
+    const sr = series[j];
+    let dstr = '';
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0, Math.min(1, (((trend[i].models||{})[sr.k]||{}).calls||0) / maxCalls));
+      const x = pl + iw * (i / (n - 1));
+      const y = pt + ih - ih * v;
+      dstr += (i === 0 ? 'M' : ' L') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    const lx = pl + iw, ly = pt + ih - ih * Math.max(0, Math.min(1, (((last.models||{})[sr.k]||{}).calls||0) / maxCalls));
+    paths += '<path d="' + dstr + '" fill="none" stroke="' + sr.c + '" stroke-width="1.6" stroke-linejoin="round"></path>'
+      + '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="2.5" fill="' + sr.c + '"></circle>';
+  }
+  box.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;display:block;margin-top:8px;">' + g + paths + '</svg>';
+  const lg = $('stats-trend-legend');
+  if (lg) lg.innerHTML = series.map(sr => '<span style="display:inline-flex;align-items:center;gap:5px;"><i style="width:12px;height:3px;border-radius:2px;background:' + sr.c + ';display:inline-block;"></i>' + sr.l + ' · 调用数</span>').join('');
 }
 
 /* ================= 登录 ================= */
@@ -4666,8 +4885,8 @@ async function mkLoadCompanyJobs() {
   } catch (e) { toast(e.message); }
 }
 function mkCJobCard(j) {
-  const editable = j.status === 'draft' || j.status === 'rejected';
-  const submittable = editable || j.status === 'offline';
+  const editable = j.status === 'draft' || j.status === 'rejected' || j.status === 'offline';
+  const submittable = editable;
   return `<div class="job-card" style="cursor:default;">
     <div class="top">
       <div style="flex:1;min-width:0;">
@@ -4680,8 +4899,9 @@ function mkCJobCard(j) {
     <div class="foot">
       <span style="font-size:11px;color:var(--muted);">${j.status === 'pending' ? '正在人工审核，通过后立即上架' : ''}</span>
       <div class="row" style="gap:6px;">
-        <button class="ghost sm" onclick="mkOpenJob(${j.id})">查看</button>
         ${editable ? `<button class="ghost sm" onclick="mkJobEdit(${j.id})">编辑</button>` : ''}
+        <button class="ghost sm danger" onclick="mkDeleteJob(${j.id})">删除</button>
+        <button class="ghost sm" onclick="mkOpenJob(${j.id})">查看</button>
         ${submittable ? `<button class="sm" onclick="mkSubmitJob(${j.id})">提交审核</button>` : ''}
         ${j.status === 'published' ? `<button class="ghost sm danger" onclick="mkOfflineJob(${j.id})">下架</button>` : ''}
       </div>
@@ -4698,14 +4918,70 @@ function mkJobPage(delta) {
   mkJobPg = Math.max(1, mkJobPg + delta);
   mkLoadCompanyJobs();
 }
+function mkFillProvOptions(preCity) {
+  const provSel = $('mkj-cprov');
+  const citySel = $('mkj-ccity');
+  provSel.innerHTML = '';
+  citySel.innerHTML = '';
+  (cityTree || []).forEach(g => {
+    const o = document.createElement('option');
+    o.value = g.p; o.textContent = g.p;
+    provSel.appendChild(o);
+  });
+  // 回填时按已存城市定位省份（兼容完整名与短名）
+  if (preCity) {
+    const full = (cityTree || []).find(x => (x.c || []).includes(preCity));
+    const short = (cityTree || []).find(x => (x.c || []).some(c => c === preCity || shortCity(c) === preCity));
+    const g = full || short;
+    if (g) provSel.value = g.p;
+  }
+  mkFillCityFromProv(preCity || null);
+}
+function mkFillCityFromProv(preCity) {
+  const provSel = $('mkj-cprov');
+  const citySel = $('mkj-ccity');
+  const g = (cityTree || []).find(x => x.p === provSel.value);
+  citySel.innerHTML = '';
+  (g ? g.c : []).forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = g.p + ' · ' + shortCity(c);
+    citySel.appendChild(o);
+  });
+  if (preCity) {
+    const match = (g ? g.c : []).find(c => c === preCity || shortCity(c) === preCity);
+    if (match) citySel.value = match;
+  }
+}
+function mkValidateSalary() {
+  ['mkj-smin', 'mkj-smax'].forEach(id => {
+    const el = $(id);
+    if (el.value === '') return;
+    const v = Number(el.value);
+    if (isNaN(v) || v < 1 || v % 1 !== 0) { el.value = ''; toast('薪资必须为不小于 1 的整数，已清空'); return; }
+    const sm = $('mkj-smin');
+    const sx = $('mkj-smax');
+    if (sm.value !== '' && sx.value !== '' && Number(sx.value) < Number(sm.value)) {
+      if (id === 'mkj-smax') { sx.value = ''; toast('最高薪资不能低于最低薪资，已清空'); }
+    }
+  });
+}
+function mkValidateHiring() {
+  const el = $('mkj-hiring');
+  if (el.value === '') return;
+  const v = Number(el.value);
+  if (isNaN(v) || v % 1 !== 0) { el.value = ''; toast('招聘人数必须为 1-99 的整数'); return; }
+  if (v < 1) { el.value = 1; toast('招聘人数最少为 1，已调整为 1'); return; }
+  if (v > 99) { el.value = 99; toast('招聘人数超过上限 99，已调整为 99'); return; }
+}
 function mkJobNew() {
   if (!token) { needLogin(); return; }
   mkEnsureCatOptions();
   mkJobEditId = null;
   $('mk-job-edit-title').textContent = '新建岗位';
-  ['mkj-title', 'mkj-desc', 'mkj-tags', 'mkj-req', 'mkj-loc', 'mkj-smin', 'mkj-smax', 'mkj-city', 'mkj-hiring'].forEach(id => { $(id).value = ''; });
+  ['mkj-title', 'mkj-desc', 'mkj-tags', 'mkj-req', 'mkj-loc', 'mkj-smin', 'mkj-smax', 'mkj-hiring'].forEach(id => { $(id).value = ''; });
   $('mkj-type').value = 'part_time';
   $('mkj-unit').value = '/天';
+  mkFillProvOptions('');
   mkOpenModal('mk-job-edit-modal');
 }
 async function mkJobEdit(id) {
@@ -4725,7 +5001,7 @@ async function mkJobEdit(id) {
     $('mkj-smin').value = j.salaryMin == null ? '' : j.salaryMin;
     $('mkj-smax').value = j.salaryMax == null ? '' : j.salaryMax;
     $('mkj-unit').value = j.payUnit || '/天';
-    $('mkj-city').value = j.city || '';
+    mkFillProvOptions(j.city || '');
     $('mkj-hiring').value = j.hiringCount || '';
     mkOpenModal('mk-job-edit-modal');
   } catch (e) { toast(e.message); }
@@ -4741,13 +5017,24 @@ async function mkSaveJob() {
   const title = $('mkj-title').value.trim();
   const category = $('mkj-cat').value;
   const workType = $('mkj-type').value;
-  const city = $('mkj-city').value.trim();
+  const city = $('mkj-ccity').value.trim();
   const description = $('mkj-desc').value.trim();
   if (!title) { toast('请填写岗位名称'); return; }
   if (!category) { toast('请选择岗位分类'); return; }
-  if (!city) { toast('请填写工作城市'); return; }
+  if (!city) { toast('请选择工作城市'); return; }
   if (!description) { toast('请填写岗位描述'); return; }
   const num = v => v === '' || v == null ? null : Number(v);
+  const salaryMin = num($('mkj-smin').value);
+  const salaryMax = num($('mkj-smax').value);
+  if ((salaryMin != null && salaryMin < 1) || (salaryMax != null && salaryMax < 1)) {
+    toast('最低/最高薪资不能小于 1'); return;
+  }
+  if (salaryMin != null && salaryMax != null && salaryMin > salaryMax) {
+    toast('最低薪资不能高于最高薪资'); return;
+  }
+  let hiringCount = num($('mkj-hiring').value) || 1;
+  if (hiringCount < 1) hiringCount = 1;
+  if (hiringCount > 99) { hiringCount = 99; toast('招聘人数超过上限，已调整为 99'); }
   const body = {
     title,
     category,
@@ -4755,13 +5042,13 @@ async function mkSaveJob() {
     city,
     district: $('mkj-loc').value.trim(),
     locationText: $('mkj-loc').value.trim(),
-    salaryMin: num($('mkj-smin').value),
-    salaryMax: num($('mkj-smax').value),
+    salaryMin,
+    salaryMax,
     payUnit: $('mkj-unit').value,
     tags: mkParseList($('mkj-tags').value),
     requirements: mkParseList($('mkj-req').value),
     description,
-    hiringCount: num($('mkj-hiring').value) || 1
+    hiringCount
   };
   try {
     if (mkJobEditId) {
@@ -4787,6 +5074,14 @@ async function mkOfflineJob(id) {
   try {
     await api('/market/company/jobs/' + id + '/offline', { method: 'POST' });
     toast('已下架');
+    refreshCompanyJobs();
+  } catch (e) { toast(e.message); }
+}
+async function mkDeleteJob(id) {
+  if (!confirm('删除后岗位不可恢复，其投递、收藏、审核等关联数据将被一同清除，确定删除？')) return;
+  try {
+    await api('/market/company/jobs/' + id, { method: 'DELETE' });
+    toast('已删除');
     refreshCompanyJobs();
   } catch (e) { toast(e.message); }
 }
@@ -5414,7 +5709,7 @@ async function mkLoadAdmStats() {
   } catch (e) { /* ignore */ }
 }
 async function mkInitAaudits() {
-  if (!token || mkRole() !== 'admin') { needLogin('管理员登录后进入岗位审核'); return; }
+  if (!token || mkRole() !== 'admin') { needLogin('管理员登录后进入企业管理'); return; }
   try { await Promise.all([mkLoadAudits(), mkLoadCompanyAudits()]); } catch (e) { /* ignore */ }
 }
 /** 企业资料审核列表（管理员） */
@@ -5493,6 +5788,7 @@ function mkAuditCard(a) {
       </div>
       <span class="st-tag ${risk[1]}">${risk[0]}</span>
     </div>
+    ${a.riskReason ? `<div style="font-size:11px;color:var(--warn);margin-top:6px;">🤖 AI 判定理由：${esc(a.riskReason)}</div>` : ''}
     ${job ? `<div class="meta" style="font-size:12px;color:var(--muted);">
       <span>${esc(MK_WORKTYPE[job.workType] || job.workType || '')} · ${esc(job.salaryText || '-')} · ${esc(job.city || '')} · 📮 ${job.applyCount || 0}</span>
     </div>
@@ -5872,7 +6168,7 @@ const PAGE_TITLES = {
   fav: '我的收藏', chat: '我的消息', stats: '成本看板',
   talent: '人才市场', cworkbench: '企业工作台',
   cjobs: '岗位管理', ccandidates: '候选人管理', cfav: '我的收藏', cblacklist: '黑名单管理',
-  ausers: '用户管理', aaudits: '岗位审核', aforum: '论坛管理', adashboard: '数据看板',
+  ausers: '用户管理', aaudits: '企业管理', aforum: '论坛管理', adashboard: '数据看板',
   aperf: '性能看板'
 };
 function setPageTitle(v) {

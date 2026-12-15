@@ -6,6 +6,7 @@ import com.example.ai_interview.auth.AdminGuard;
 import com.example.ai_interview.auth.User;
 import com.example.ai_interview.auth.UserMapper;
 import com.example.ai_interview.common.BizException;
+import com.example.ai_interview.common.UserAuditCleanupService;
 import com.example.ai_interview.common.UserContext;
 import com.example.ai_interview.forum.PageResult;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -34,6 +35,7 @@ public class MarketAdminService {
     private final MarketJobReportMapper jobReportMapper;
     private final BCryptPasswordEncoder encoder;
     private final ObjectMapper objectMapper;
+    private final UserAuditCleanupService auditCleanupService;
 
     public MarketAdminService(AdminGuard adminGuard,
                               UserMapper userMapper,
@@ -44,7 +46,8 @@ public class MarketAdminService {
                               MarketChatMessageMapper messageMapper,
                               MarketJobReportMapper jobReportMapper,
                               BCryptPasswordEncoder encoder,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              UserAuditCleanupService auditCleanupService) {
         this.adminGuard = adminGuard;
         this.userMapper = userMapper;
         this.jobMapper = jobMapper;
@@ -55,6 +58,7 @@ public class MarketAdminService {
         this.jobReportMapper = jobReportMapper;
         this.encoder = encoder;
         this.objectMapper = objectMapper;
+        this.auditCleanupService = auditCleanupService;
     }
 
     /** 平台看板统计。 */
@@ -290,7 +294,8 @@ public class MarketAdminService {
         adminGuard.requireAdmin();
         return userMapper.selectList(Wrappers.<User>lambdaQuery()
                         .eq(User::getRole, "company")
-                        .eq(User::getAuditStatus, MarketConstants.AUDIT_PENDING))
+                        .eq(User::getAuditStatus, MarketConstants.AUDIT_PENDING)
+                        .ne(User::getStatus, "deleted")) // 已注销/已删除账号不再进入企业资料审核队列
                 .stream().map(this::toCompanyAuditVO).collect(Collectors.toList());
     }
 
@@ -414,6 +419,10 @@ public class MarketAdminService {
         }
         user.setStatus(target);
         userMapper.updateById(user);
+        // 管理员删除账号：全量级联清理其全部业务数据，其他用户不再看到该用户发出的任何信息
+        if ("delete".equals(action)) {
+            auditCleanupService.cleanupAllByUser(userId);
+        }
         return com.example.ai_interview.auth.UserVO.from(user);
     }
 
@@ -446,6 +455,7 @@ public class MarketAdminService {
         vo.setCategory(a.getCategory());
         vo.setSubmitAt(a.getSubmitAt());
         vo.setRisk(a.getRisk());
+        vo.setRiskReason(MarketCompanyService.translateRiskReason(a.getRiskReason()));
         vo.setStatus(a.getStatus());
         vo.setResult(a.getResult());
         vo.setDescription(a.getDescription());

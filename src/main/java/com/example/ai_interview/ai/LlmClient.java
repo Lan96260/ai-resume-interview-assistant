@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -455,6 +456,52 @@ public class LlmClient {
             Thread.sleep(millis);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 查询 DeepSeek 账号余额（成本看板展示）。
+     * <p>走 DeepSeek 官方 {@code GET /user/balance}（balance_infos 数组）。
+     * 查询失败不影响看板主流程：忽略该渠道，前端显示「未配置」提示。</p>
+     */
+    public List<Map<String, Object>> queryBalance() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (props.isMock()) {
+            return out;
+        }
+        try {
+            if (props.getApiKey() != null && !props.getApiKey().isBlank()) {
+                queryDeepSeekBalance(out);
+            }
+        } catch (Exception e) {
+            log.warn("balance query failed: {}", e.getMessage());
+        }
+        return out;
+    }
+
+    private void queryDeepSeekBalance(List<Map<String, Object>> out) throws IOException {
+        String resp = restClient.get()
+                .uri("/user/balance")
+                .header("Authorization", "Bearer " + props.getApiKey())
+                .retrieve()
+                .body(String.class);
+        JsonNode root = objectMapper.readTree(resp);
+        JsonNode infos = root.path("balance_infos");
+        if (infos.isMissingNode() || infos.isNull()) {
+            infos = root.isArray() ? root : null;
+        }
+        if (infos == null) {
+            return;
+        }
+        for (JsonNode it : infos) {
+            Map<String, Object> b = new HashMap<>();
+            b.put("provider", "deepseek");
+            b.put("model", "全部");
+            b.put("currency", it.path("currency").asText("CNY"));
+            b.put("totalBalance", it.path("total_balance").asText("0"));
+            b.put("grantedBalance", it.path("granted_balance").asText("0"));
+            b.put("toppedUpBalance", it.path("topped_up_balance").asText("0"));
+            out.add(b);
         }
     }
 

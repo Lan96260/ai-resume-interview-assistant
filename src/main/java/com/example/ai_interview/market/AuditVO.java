@@ -15,6 +15,7 @@ public class AuditVO {
     private String category;
     private LocalDateTime submitAt;
     private String risk;
+    private String riskReason;
     private String status;
     private String result;
     private String description;
@@ -84,6 +85,14 @@ public class AuditVO {
 
     public void setRisk(String risk) {
         this.risk = risk;
+    }
+
+    public String getRiskReason() {
+        return riskReason;
+    }
+
+    public void setRiskReason(String riskReason) {
+        this.riskReason = riskReason;
     }
 
     public String getStatus() {
