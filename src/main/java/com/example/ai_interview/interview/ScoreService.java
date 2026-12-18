@@ -8,7 +8,6 @@ import com.example.ai_interview.jd.JdService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -59,8 +58,9 @@ public class ScoreService {
 
     /**
      * 对题目回答执行评分：3 次 reasoner 调用 → 中位数落库并返回。
+     * 注意：不再使用声明式事务。reasoner 调用耗时秒级，若置于事务内会长时间占用数据库连接
+     * （连接池上限 10），并发评分时易耗尽连接池。改为外部无事务调用，落库改为单条自提交。
      */
-    @Transactional
     public ScoreResultVO score(InterviewQuestion question, InterviewAnswer answer) {
         String prompt = promptLoader.render("score_v1", Map.of(
                 "question", nvl(question.getContent()),

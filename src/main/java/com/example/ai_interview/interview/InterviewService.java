@@ -424,8 +424,11 @@ public class InterviewService {
         return new AnswerResult(asrText, asr.confidence(), asr.durationMs());
     }
 
-    /** 评分：调用 ScoreService（reasoner 3 次取中位数）。 */
-    @Transactional
+    /**
+     * 评分：调用 ScoreService（reasoner 3 次取中位数）。
+     * 注意：不开启声明式事务——reasoner 单次调用秒级，事务期间会独占连接池连接（上限 10），并发评分易耗尽连接池。
+     * ScoreService 内部同样无事务，落库为单条自提交更新。
+     */
     public ScoreResultVO score(Long sid, Long questionId) {
         requireOwned(sid);
         InterviewQuestion q = questionMapper.selectById(questionId);

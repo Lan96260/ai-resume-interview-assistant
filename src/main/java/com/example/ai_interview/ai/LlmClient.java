@@ -152,6 +152,11 @@ public class LlmClient {
             } finally {
                 if (userSemaphore != null) {
                     userSemaphore.release();
+                    // 信号量空闲后回收，避免 userSemaphores 只增不清（长期运行内存增长风险）。
+                    // remove(k,v) 带值校验，并发下不会误删其他线程正在使用的信号量实例。
+                    if (userSemaphore.availablePermits() == USER_CONCURRENCY) {
+                        userSemaphores.remove(userId, userSemaphore);
+                    }
                 }
                 globalSemaphore.release();
             }
@@ -216,6 +221,11 @@ public class LlmClient {
             } finally {
                 if (userSemaphore != null) {
                     userSemaphore.release();
+                    // 信号量空闲后回收，避免 userSemaphores 只增不清（长期运行内存增长风险）。
+                    // remove(k,v) 带值校验，并发下不会误删其他线程正在使用的信号量实例。
+                    if (userSemaphore.availablePermits() == USER_CONCURRENCY) {
+                        userSemaphores.remove(userId, userSemaphore);
+                    }
                 }
                 globalSemaphore.release();
             }

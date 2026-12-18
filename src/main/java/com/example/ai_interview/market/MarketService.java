@@ -224,12 +224,12 @@ public class MarketService {
         QueryWrapper<MarketFavorite> wrapper = Wrappers.query();
         wrapper.eq("user_id", uid);
         if (category != null && !category.isEmpty()) {
-            wrapper.inSql("job_id", "SELECT id FROM market_job WHERE category = '" + category + "'");
+            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_favorite.job_id AND j.category = {0})", category);
         }
         if (kw != null && !kw.isEmpty()) {
             String like = escapeLike(kw);
-            wrapper.inSql("job_id", "SELECT id FROM market_job WHERE title LIKE '%" + like + "%'"
-                    + " OR description LIKE '%" + like + "%' OR company_name LIKE '%" + like + "%'");
+            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_favorite.job_id"
+                    + " AND (j.title LIKE {0} OR j.description LIKE {0} OR j.company_name LIKE {0}))", "%" + like + "%");
         }
         wrapper.orderByDesc("created_at");
         Page<MarketFavorite> p = favoriteMapper.selectPage(new Page<>(page, size), wrapper);
