@@ -146,7 +146,8 @@
               :class="{ recording: recording }"
               :style="{ display: phase === 'listening' || recording ? 'flex' : 'none' }"
               @click="onRecordClick"
-            >{{ recording ? '提交<br>作答' : '开始<br>作答' }}</button>
+              v-html="recording ? '提交<br>作答' : '开始<br>作答'"
+            ></button>
             <div class="hint">聆听状态下点击开始作答，再点一次完成提交</div>
           </div>
           <button class="ghost" :style="{ display: showAnswerRetry ? 'inline-block' : 'none' }" @click="routeRetry">无有效录音 → 重答</button>

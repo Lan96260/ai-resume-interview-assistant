@@ -27,17 +27,23 @@
                 <span style="font-size:14px;font-weight:600;">{{ userName(u) }}</span>
                 <span class="st-tag" style="background:var(--panel2);color:var(--muted);">{{ roleLabel(u.role) }}</span>
                 <span v-if="u.status === 'banned'" class="st-tag st-danger">已封禁</span>
+                <span v-if="u.status === 'deleted'" class="st-tag st-danger">已删除</span>
               </div>
               <div class="t2">{{ u.email || '' }}<template v-if="u.role === 'company'"> · {{ u.industry || '' }}</template><template v-else> · {{ u.school || '' }} {{ u.major || '' }}</template></div>
             </div>
             <template v-if="u.role === 'admin'">
               <span style="font-size:11px;color:var(--muted);">系统角色</span>
             </template>
+            <template v-else-if="u.status === 'deleted'">
+              <span style="font-size:11px;color:var(--muted);">账号已删除</span>
+            </template>
             <template v-else>
               <div class="row" style="gap:6px;">
                 <button class="sm" @click="userChat(u.id)">💬 会话</button>
                 <button v-if="u.status === 'banned'" class="sm" @click="userAction(u.id, 'unban')">解封</button>
                 <button v-else class="ghost sm danger" @click="userAction(u.id, 'ban')">封禁</button>
+                <button class="sm" @click="resetPwd(u.id)">重置密码</button>
+                <button class="ghost sm danger" @click="userAction(u.id, 'delete')">删除</button>
               </div>
             </template>
           </div>
@@ -123,9 +129,14 @@ function flip(d: number) {
   load(Math.max(1, page.value + d))
 }
 async function userAction(id: number, action: string) {
-  const tip = action === 'ban' ? '封禁后该账号无法登录且在招岗位将被下架，确定封禁？' : '确定解除该账号封禁？'
+  const tip = action === 'ban'
+    ? '封禁后该账号无法登录且在招岗位将被下架，确定封禁？'
+    : action === 'delete'
+      ? '删除后该账号将无法再登录（数据软删除保留，可用于追溯），确定删除该账号？'
+      : '确定解除该账号封禁？'
+  const title = action === 'ban' ? '封禁' : action === 'delete' ? '删除账号' : '解封'
   try {
-    await ElMessageBox.confirm(tip, action === 'ban' ? '封禁' : '解封', {
+    await ElMessageBox.confirm(tip, title, {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
@@ -135,7 +146,40 @@ async function userAction(id: number, action: string) {
   }
   try {
     await http.post('/market/admin/users/' + id + '/action?action=' + action)
-    ElMessage.success(action === 'ban' ? '已封禁' : '已解封')
+    ElMessage.success(action === 'ban' ? '已封禁' : action === 'unban' ? '已解封' : '已删除该账号')
+    load(page.value)
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+async function resetPwd(id: number) {
+  let pwd = ''
+  try {
+    const r = await ElMessageBox.prompt('请输入要为用户设置的新密码（6-64 位）：', '重置密码', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      inputType: 'password',
+      inputValidator: (v: string) => {
+        if (!v || v.length < 6 || v.length > 64) return '密码长度需在 6-64 位之间'
+        return true
+      }
+    })
+    pwd = (r as any).value || ''
+  } catch (e) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm('确定将该用户密码重置为「' + pwd + '」？重置后原密码立即失效。', '确认重置', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch (e) {
+    return
+  }
+  try {
+    await http.post('/market/admin/users/' + id + '/reset-password', { newPassword: pwd })
+    ElMessage.success('密码已重置，用户可使用新密码登录')
     load(page.value)
   } catch (e: any) {
     ElMessage.error(e.message)

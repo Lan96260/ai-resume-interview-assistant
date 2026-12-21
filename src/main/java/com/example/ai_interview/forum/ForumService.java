@@ -140,6 +140,9 @@ public class ForumService {
         if (post == null) {
             throw BizException.param("帖子不存在");
         }
+        if (!"pending".equals(post.getStatus())) {
+            throw BizException.param("仅待审核帖子可执行审核操作");
+        }
         if ("approve".equals(action)) {
             post.setStatus("published");
             post.setAuditReason(null);
@@ -165,6 +168,9 @@ public class ForumService {
         ForumPost post = postMapper.selectById(id);
         if (post == null) {
             throw BizException.param("帖子不存在");
+        }
+        if (!"published".equals(post.getStatus())) {
+            throw BizException.param("仅已发布帖子可下架");
         }
         if (reason == null || reason.isBlank()) {
             throw BizException.param("下架请填写原因");
@@ -223,6 +229,9 @@ public class ForumService {
         ForumReport report = reportMapper.selectById(id);
         if (report == null) {
             throw BizException.param("举报不存在");
+        }
+        if (!"open".equals(report.getStatus())) {
+            throw BizException.param("该举报已处理，请勿重复操作");
         }
         if (!"ok".equals(action) && !"ignore".equals(action)) {
             throw BizException.param("处理动作非法");
@@ -472,6 +481,106 @@ public class ForumService {
         postMapper.updateById(post);
     }
 
+    /** 用户下架自己发布的帖子（published→offline，仅作者本人）。 */
+    @Transactional
+    public PostVO offlineMyPost(Long postId) {
+        Long userId = UserContext.getUserId();
+        ForumPost post = postMapper.selectById(postId);
+        if (post == null || userId == null || !userId.equals(post.getUserId())) {
+            throw BizException.param("帖子不存在或无权下架");
+        }
+        if ("deleted".equals(post.getStatus())) {
+            throw BizException.param("帖子已删除");
+        }
+        if (!"published".equals(post.getStatus())) {
+            throw BizException.param("仅已发布的帖子可下架");
+        }
+        post.setStatus("offline");
+        post.setAuditReason("用户主动下架");
+        postMapper.updateById(post);
+        return toVO(post, companyNameMap(
+                post.getCompanyId() == null ? Set.of() : Set.of(post.getCompanyId())).get(post.getCompanyId()),
+                nicknameOf(post.getUserId()), false);
+    }
+
+    /** 用户编辑自己已下架或被驳回的帖子：校验归属与状态 → AI 审核（脱敏/拦截）→ 重新发布或进入人工审核。 */
+    @Transactional
+    public PostVO updateMyPost(Long postId, PostCreateRequest req) {
+        Long userId = UserContext.getUserId();
+        ForumPost post = postMapper.selectById(postId);
+        if (post == null || userId == null || !userId.equals(post.getUserId())) {
+            throw BizException.param("帖子不存在或无权编辑");
+        }
+        if (!"offline".equals(post.getStatus()) && !"rejected".equals(post.getStatus())) {
+            throw BizException.param("仅已下架或被驳回的帖子可编辑");
+        }
+        if (!TAGS.contains(req.getTag())) {
+            throw BizException.param("帖子分类非法，仅支持 avoid/interview/ask");
+        }
+        if (StringUtils.isBlank(req.getTitle()) || req.getTitle().trim().length() > 120) {
+            throw BizException.param("标题必填，且不超过 120 字");
+        }
+        if (StringUtils.isBlank(req.getContent())) {
+            throw BizException.param("正文不能为空");
+        }
+        if (StringUtils.isNotBlank(req.getClaimType()) && !CLAIM_TYPES.contains(req.getClaimType())) {
+            throw BizException.param("信息出处非法，仅支持 firsthand/heard/rumor");
+        }
+        // 公司：显式 companyId 优先；否则若填写了与现绑定公司不同的公司名则按名查/建；否则保留原绑定公司
+        Company company;
+        String reqCompanyName = trimToNull(req.getCompanyName());
+        if (req.getCompanyId() != null) {
+            company = companyService.require(req.getCompanyId());
+        } else if (reqCompanyName != null && !reqCompanyName.equals(companyNameOf(post.getCompanyId()))) {
+            company = companyService.ensureByName(reqCompanyName, post.getProvince(), post.getCity());
+        } else if (post.getCompanyId() != null) {
+            company = companyService.require(post.getCompanyId());
+        } else {
+            throw BizException.param("请选择公司或填写公司名");
+        }
+        // 城市/省份：未传时保留原值，传入则白名单校验
+        String city = post.getCity();
+        String province = post.getProvince();
+        if (StringUtils.isNotBlank(req.getCity())) {
+            city = cityCatalog.normalize(req.getCity());
+            cityCatalog.requireValid(city);
+            province = StringUtils.isBlank(req.getProvince()) ? cityCatalog.provinceOf(city) : req.getProvince().trim();
+        }
+        // 与发帖一致的合规审核：本地敏感词/脱敏 + AI moderation_v1
+        ModerationService.ModerationResult m = moderationService.moderate(req.getTag(), req.getTitle(), req.getContent());
+        post.setCompanyId(company.getId());
+        post.setTag(req.getTag());
+        if (req.getJobTitle() != null) {
+            post.setJobTitle(trimToNull(req.getJobTitle()));
+        }
+        post.setCity(city);
+        post.setProvince(province);
+        if (StringUtils.isNotBlank(req.getClaimType())) {
+            post.setClaimType(req.getClaimType());
+        }
+        if ("mask".equals(m.action)) {
+            post.setTitle(moderationService.mask(req.getTitle()).trim());
+            post.setContent(moderationService.mask(req.getContent()));
+        } else {
+            post.setTitle(req.getTitle().trim());
+            post.setContent(req.getContent());
+        }
+        if ("hold".equals(m.action)) {
+            post.setStatus("pending");
+            post.setAuditReason(m.reason);
+        } else {
+            post.setStatus("published");
+            post.setAuditReason("mask".equals(m.action) ? "含手机号/身份证等信息，已自动脱敏" : null);
+        }
+        postMapper.updateById(post);
+        // updateById 默认忽略 null 字段，这里显式写入 audit_reason 以清空旧的驳回/下架原因
+        postMapper.update(null, Wrappers.<ForumPost>lambdaUpdate()
+                .eq(ForumPost::getId, postId)
+                .set(ForumPost::getAuditReason, post.getAuditReason()));
+        log.info("post updated by owner: id={} user={} status={}", postId, userId, post.getStatus());
+        return toVO(post, company.getName(), nicknameOf(userId), false);
+    }
+
     /** 详情：仅 published 对公众可见；作者本人可看自己的 pending。 */
     public PostDetailVO getPostDetail(Long id) {
         ForumPost post = postMapper.selectById(id);
@@ -557,11 +666,13 @@ public class ForumService {
         return vo;
     }
 
-    /** 评论列表：仅展示 published，按时间正序（追贴时间线）。 */
+    /** 评论列表：已发布帖子对所有人可见；作者本人可查看自己下架/被驳回/待审核帖子的评论。 */
     public PageResult<CommentVO> listComments(Long postId, int page, int size) {
         normalizePage(page, size);
         ForumPost post = postMapper.selectById(postId);
-        if (post == null || !"published".equals(post.getStatus())) {
+        Long current = UserContext.getUserId();
+        boolean owner = post != null && current != null && current.equals(post.getUserId());
+        if (post == null || (!"published".equals(post.getStatus()) && !owner)) {
             throw BizException.param("帖子不存在或不可评论");
         }
         Page<ForumComment> p = commentMapper.selectPage(new Page<>(page, size),
@@ -620,8 +731,8 @@ public class ForumService {
     }
 
     /**
-     * 我的收藏：按收藏时间倒序；帖子被删/下架时 status=deleted/pending，
-     * 前端按占位展示（帖子标题可显示"该帖子已删除"）。
+     * 我的收藏：按收藏时间倒序；仅返回当前公开可见（published）的帖子，
+     * 已删除、已下架、审核中/被驳回的帖子不再出现在收藏列表（避免出现无法打开的占位卡片）。
      * 支持分类（tag=避免/面经/提问）与关键词搜索（标题/正文）。
      */
     public PageResult<FavoriteVO> listFavorites(int page, int size, String tag, String keyword) {
@@ -636,6 +747,8 @@ public class ForumService {
         }
         QueryWrapper<ForumFavorite> wrapper = Wrappers.query();
         wrapper.eq("user_id", userId);
+        // 仅保留仍处于 published 状态的帖子（已删除/下架/驳回/审核中均不再展示），SQL 层过滤保证分页总数准确
+        wrapper.inSql("post_id", "SELECT id FROM forum_post WHERE status = 'published'");
         if (tag != null && !tag.isEmpty()) {
             wrapper.inSql("post_id", "SELECT id FROM forum_post WHERE tag = '" + tag + "'");
         }
@@ -657,23 +770,21 @@ public class ForumService {
             Map<Long, String> companyNames = companyNames(byId.values());
             for (ForumFavorite fav : p.getRecords()) {
                 ForumPost post = byId.get(fav.getPostId());
+                if (post == null || !"published".equals(post.getStatus())) {
+                    continue;
+                }
                 FavoriteVO vo = new FavoriteVO();
                 vo.setPostId(fav.getPostId());
                 vo.setCollectedAt(fav.getCreatedAt());
-                if (post == null || "deleted".equals(post.getStatus())) {
-                    vo.setStatus("deleted");
-                    vo.setPostTitle("该帖子已删除");
-                } else {
-                    vo.setStatus(post.getStatus());
-                    vo.setPostTitle(post.getTitle());
-                    vo.setPostTag(post.getTag());
-                    vo.setCompanyName(companyNames.get(post.getCompanyId()));
-                    vo.setCity(post.getCity());
-                    vo.setCommentCount(post.getCommentCount());
-                    vo.setLikeCount(post.getLikeCount());
-                    vo.setCreatedAt(post.getCreatedAt());
-                    vo.setCompanyId(post.getCompanyId());
-                }
+                vo.setStatus(post.getStatus());
+                vo.setPostTitle(post.getTitle());
+                vo.setPostTag(post.getTag());
+                vo.setCompanyName(companyNames.get(post.getCompanyId()));
+                vo.setCity(post.getCity());
+                vo.setCommentCount(post.getCommentCount());
+                vo.setLikeCount(post.getLikeCount());
+                vo.setCreatedAt(post.getCreatedAt());
+                vo.setCompanyId(post.getCompanyId());
                 records.add(vo);
             }
         }
@@ -692,6 +803,28 @@ public class ForumService {
             throw BizException.param("举报理由非法");
         }
         Long targetId = req.getTargetId();
+        if (targetId == null) {
+            throw BizException.param("举报对象 ID 不能为空");
+        }
+        if ("post".equals(req.getTargetType())) {
+            ForumPost targetPost = postMapper.selectById(targetId);
+            if (targetPost == null || "deleted".equals(targetPost.getStatus())) {
+                throw BizException.param("举报的帖子不存在");
+            }
+        } else {
+            ForumComment targetComment = commentMapper.selectById(targetId);
+            if (targetComment == null || !"published".equals(targetComment.getStatus())) {
+                throw BizException.param("举报的评论不存在");
+            }
+        }
+        Long dup = reportMapper.selectCount(Wrappers.<ForumReport>lambdaQuery()
+                .eq(ForumReport::getReporterId, userId)
+                .eq(ForumReport::getTargetType, req.getTargetType())
+                .eq(ForumReport::getTargetId, targetId)
+                .eq(ForumReport::getStatus, "open"));
+        if (dup != null && dup > 0) {
+            throw BizException.param("您已举报过该内容，请勿重复提交");
+        }
         ForumReport report = new ForumReport();
         report.setTargetType(req.getTargetType());
         report.setTargetId(targetId);
@@ -792,6 +925,14 @@ public class ForumService {
         Set<Long> ids = posts.stream().map(ForumPost::getCompanyId)
                 .filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         return companyNameMap(ids);
+    }
+
+    private String companyNameOf(Long companyId) {
+        if (companyId == null) {
+            return null;
+        }
+        List<Company> list = companyService.findBatch(Set.of(companyId));
+        return list.isEmpty() ? null : list.get(0).getName();
     }
 
     private Map<Long, String> companyNameMap(Set<Long> ids) {

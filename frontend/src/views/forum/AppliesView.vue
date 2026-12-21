@@ -58,6 +58,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '@/api/request'
+import { openMarketJob } from '@/utils/jobNav'
 import { useUserStore } from '@/stores/user'
 import { fmtTime } from '@/utils/format'
 
@@ -148,7 +149,7 @@ async function withdraw(id: number) {
   }
 }
 function openJob(id: number) {
-  router.push('/forum?view=market&job=' + id)
+  openMarketJob(router, id)
 }
 
 onMounted(() => {

@@ -19,14 +19,17 @@ public class AuthService {
     private final BCryptPasswordEncoder encoder;
     private final MarketNoticeService noticeService;
     private final UserAuditCleanupService auditCleanupService;
+    private final LoginRateLimiter loginRateLimiter;
 
     public AuthService(UserMapper userMapper, JwtUtil jwtUtil, BCryptPasswordEncoder encoder,
-                       MarketNoticeService noticeService, UserAuditCleanupService auditCleanupService) {
+                       MarketNoticeService noticeService, UserAuditCleanupService auditCleanupService,
+                       LoginRateLimiter loginRateLimiter) {
         this.userMapper = userMapper;
         this.jwtUtil = jwtUtil;
         this.encoder = encoder;
         this.noticeService = noticeService;
         this.auditCleanupService = auditCleanupService;
+        this.loginRateLimiter = loginRateLimiter;
     }
 
     public UserVO register(RegisterRequest req) {
@@ -76,11 +79,19 @@ public class AuthService {
     }
 
     public LoginResult login(LoginRequest req) {
+        return login(req, "unknown");
+    }
+
+    public LoginResult login(LoginRequest req, String clientIp) {
+        String email = req.getEmail().trim().toLowerCase();
+        loginRateLimiter.check(email, clientIp);
         User user = userMapper.selectOne(
-                Wrappers.<User>lambdaQuery().eq(User::getEmail, req.getEmail().trim().toLowerCase()));
+                Wrappers.<User>lambdaQuery().eq(User::getEmail, email));
         if (user == null || !encoder.matches(req.getPassword(), user.getPasswordHash())) {
+            loginRateLimiter.onFailure(email, clientIp);
             throw BizException.param("邮箱或密码错误");
         }
+        loginRateLimiter.onSuccess(email, clientIp);
         if ("banned".equals(user.getStatus())) {
             throw BizException.forbidden("账号已被封禁，请联系管理员");
         }

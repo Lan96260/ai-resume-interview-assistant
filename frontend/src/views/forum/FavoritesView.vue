@@ -129,6 +129,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '@/api/request'
+import { openMarketJob } from '@/utils/jobNav'
 import { useUserStore } from '@/stores/user'
 import { fmtTime, tagLabel, shortCity } from '@/utils/format'
 
@@ -290,7 +291,7 @@ function openDetail(id: number) {
   emit('open-detail', id)
 }
 function openJob(id: number) {
-  router.push('/forum?view=market&job=' + id)
+  openMarketJob(router, id)
 }
 
 onMounted(() => {

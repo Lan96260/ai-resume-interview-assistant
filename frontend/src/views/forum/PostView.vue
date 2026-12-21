@@ -52,10 +52,20 @@
       <span class="pill" :class="{ active: selectedClaim === 'heard' }" @click="pickClaim('heard')">听说</span>
       <span class="pill" :class="{ active: selectedClaim === 'rumor' }" @click="pickClaim('rumor')">传闻</span>
     </div>
-    <div class="chk-row" style="margin-top:12px;">
-      <input v-model="agree" type="checkbox" id="f-agree">
-      <label style="margin:0;color:var(--muted);">我已确认内容真实，并承诺不泄露他人隐私、不散布未经证实的信息（发布可能需经 AI 审核，高风险内容将进入人工审核）</label>
-    </div>
+    <label class="agree-card" :class="{ 'is-checked': agree }" for="f-agree">
+      <span class="agree-check-wrap">
+        <input id="f-agree" v-model="agree" type="checkbox" class="agree-input">
+        <span class="agree-check" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path d="M3.2 8.4l3.1 3.1 6.5-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+      </span>
+      <span class="agree-text">
+        <span class="agree-main">我已确认内容真实，并承诺不泄露他人隐私、不散布未经证实的信息</span>
+        <span class="agree-sub">（发布可能需经 AI 审核，高风险内容将进入人工审核）</span>
+      </span>
+    </label>
     <div class="row" style="margin-top:14px;">
       <button :disabled="publishing" class="big" @click="publishPost">{{ publishing ? '发布中（AI 审核）…' : '发布' }}</button>
       <button class="ghost sm" @click="$emit('cancel')">取消</button>
@@ -252,5 +262,94 @@ onMounted(async () => {
 }
 .company-suggest > div:hover {
   background: var(--hover);
+}
+
+/* 真实性承诺勾选框：整卡可点击 + 自绘对勾动效 */
+.agree-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.agree-card:hover {
+  border-color: var(--accent);
+}
+.agree-card.is-checked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.agree-check-wrap {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+.agree-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.agree-check {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 50%, transparent);
+  border-radius: 5px;
+  background: var(--panel);
+  color: #fff;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+.agree-check svg {
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.agree-input:checked + .agree-check {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(47, 124, 246, 0.32);
+}
+.agree-input:checked + .agree-check svg {
+  opacity: 1;
+  transform: scale(1);
+}
+.agree-input:focus-visible + .agree-check {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.agree-card:active .agree-check {
+  transform: scale(0.92);
+}
+.agree-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.agree-main {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text);
+}
+.agree-sub {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 </style>

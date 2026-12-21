@@ -34,15 +34,15 @@
           <div v-if="a.status === 'interview_invited'" class="snippet" style="color:var(--warn);">📅 已发面试邀请，记得跟进候选人</div>
           <div class="foot">
             <span style="font-size:11px;color:var(--muted);">上次更新 {{ fmtTime(a.lastUpdateAt) }}</span>
-            <div v-if="a.status === 'submitted' || a.status === 'viewed' || a.status === 'interview_invited'" class="row" style="gap:6px;">
-              <template v-if="a.status === 'submitted'">
-                <button class="sm" @click="confirmAction(a.id, 'viewed')">👁 查看资料</button>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <button class="sm" @click="openDetail(a)">📄 查看资料</button>
+              <template v-if="a.status === 'submitted' || a.status === 'viewed' || a.status === 'interview_invited'">
+                <template v-if="a.status === 'submitted' || a.status === 'viewed'">
+                  <button class="ghost sm" @click="interview(a.id)">📅 约面试</button>
+                </template>
+                <button class="ghost sm" @click="confirmAction(a.id, 'hired')">✅ 录用</button>
+                <button class="ghost sm danger" @click="confirmAction(a.id, 'rejected')">🚫 拒绝</button>
               </template>
-              <template v-if="a.status === 'submitted' || a.status === 'viewed'">
-                <button class="ghost sm" @click="interview(a.id)">📅 约面试</button>
-              </template>
-              <button class="ghost sm" @click="confirmAction(a.id, 'hired')">✅ 录用</button>
-              <button class="ghost sm danger" @click="confirmAction(a.id, 'rejected')">🚫 拒绝</button>
             </div>
           </div>
         </div>
@@ -51,6 +51,51 @@
         <button class="ghost sm" :disabled="page <= 1" @click="flip(-1)">‹</button>
         <span>第 {{ page }} 页 / 共 {{ totalPages }} 页</span>
         <button class="ghost sm" :disabled="page >= totalPages" @click="flip(1)">›</button>
+      </div>
+    </div>
+
+    <!-- 候选人资料与简历弹窗 -->
+    <div v-if="detailOpen && detailRow" class="modal-mask" @click.self="detailOpen = false">
+      <div class="modal modal-wide" style="max-width:760px;">
+        <div class="detail-head" style="margin-bottom:12px;">
+          <span class="back-link" @click="detailOpen = false">← 返回</span>
+          <h3 style="margin:0;">候选人资料</h3>
+          <div class="row" style="gap:6px;margin-left:auto;">
+            <button v-if="detailRow.status === 'submitted'" class="sm" @click="markViewed">👁 标记已查看</button>
+            <button class="ghost sm" @click="detailOpen = false">关闭</button>
+          </div>
+        </div>
+        <div class="cand-head">
+          <div class="cand-avatar">{{ (detailRow.studentName || '求').slice(0, 1) }}</div>
+          <div style="min-width:0;">
+            <div class="row" style="gap:8px;">
+              <b style="font-size:16px;">{{ detailRow.studentName || '-' }}</b>
+              <span v-html="apSt(detailRow.status)"></span>
+            </div>
+            <div class="t2" style="margin-top:3px;">投递「{{ detailRow.jobTitle || '-' }}」 · {{ detailRow.companyName || '' }} · {{ detailRow.salaryText || '-' }}</div>
+            <div class="meta" style="font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:12px;">
+              <span>🎓 {{ detailRow.school || '未填写学校' }} {{ detailRow.major || '' }}</span>
+              <span>📞 {{ detailRow.phone || '-' }}</span>
+              <span>投递 {{ fmtTime(detailRow.applyAt) }}</span>
+              <span v-if="detailRow.applyCount">共投递 {{ detailRow.applyCount }} 次</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="detailRow.note" class="snippet" style="color:var(--accent);margin-top:10px;">备注：{{ detailRow.note }}</div>
+
+        <div class="resume-section">
+          <div class="resume-head">
+            <span>📄 投递简历</span>
+            <span v-if="detailRow.resumeFileName" class="resume-file">{{ detailRow.resumeFileName }}</span>
+            <span v-else class="resume-file">未附带简历文件</span>
+          </div>
+          <div v-if="detailRow.resumeRawText" class="resume-box">{{ detailRow.resumeRawText }}</div>
+          <div v-else class="resume-empty">该投递暂无简历文本（较早的投递未保存简历快照，或求职者未上传简历）。</div>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:14px;gap:8px;">
+          <button v-if="detailRow.status === 'submitted'" class="sm" @click="markViewed">👁 标记已查看</button>
+          <button class="ghost sm" @click="detailOpen = false">关闭</button>
+        </div>
       </div>
     </div>
   </div>
@@ -77,6 +122,8 @@ const page = ref(1)
 const list = ref<any[]>([])
 const total = ref(0)
 const loading = ref(false)
+const detailOpen = ref(false)
+const detailRow = ref<any>(null)
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / 12)))
 
@@ -154,6 +201,29 @@ async function confirmAction(id: number, st: string) {
   }
   await candAction(id, st, '')
 }
+/** 打开候选人资料与投递简历弹窗 */
+function openDetail(a: any) {
+  detailRow.value = { ...a }
+  detailOpen.value = true
+}
+
+/** 将当前候选人标记为已查看（仅 submitted → viewed） */
+async function markViewed() {
+  const row = detailRow.value
+  if (!row || row.status !== 'submitted') return
+  try {
+    const res: any = await http.put('/market/company/candidates/' + row.id + '/status', { status: 'viewed', note: '' })
+    const newStatus = res?.status || 'viewed'
+    row.status = newStatus
+    detailRow.value = { ...row }
+    const item = list.value.find((x) => x.id === row.id)
+    if (item) item.status = newStatus
+    ElMessage.success('已标记为已查看')
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+
 function chatWithStudent(uid: number) {
   if (!userStore.token) {
     ElMessage.warning('登录后进入消息')
@@ -169,5 +239,68 @@ defineExpose({ refresh })
 </script>
 
 <style scoped>
-/* 操作按钮通过 v-html 渲染，需全局样式补充 */
+.cand-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.cand-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(140deg, var(--accent), var(--accent2));
+}
+.resume-section {
+  margin-top: 14px;
+}
+.resume-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.resume-file {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.resume-box {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.resume-empty {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel2);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 18px 14px;
+  text-align: center;
+}
 </style>

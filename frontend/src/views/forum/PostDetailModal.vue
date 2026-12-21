@@ -74,7 +74,10 @@
           </template>
           <p v-else style="font-size:12px;color:var(--muted);padding:8px 0;">暂无评论，抢沙发～</p>
         </div>
-        <div class="row" style="margin-top:10px;">
+        <p v-if="detail && detail.status && detail.status !== 'published'" style="font-size:12px;color:var(--muted);margin-top:10px;">
+          该帖当前状态为「{{ statusLabel(detail.status) }}」，仅作者可查看，暂不支持评论。
+        </p>
+        <div v-else-if="detail" class="row" style="margin-top:10px;">
           <el-input
             v-model="commentInput"
             placeholder="友善发言，AI 审核通过后展示（1000 字内）"

@@ -3,7 +3,8 @@
 ASR 封装（文档 1.2 / 5.5 节）
 - 真实链路：dashscope 2.x `dashscope.audio.asr.Recognition`（paraformer-realtime-v2，流式转写）
 - 热词注入：`AsrPhraseManager.create_phrases` 创建热词表，通过 phrase_id 传给 Recognition
-- Mock 降级：未配置 DASHSCOPE_API_KEY 或调用失败时返回可演示的固定文本（文本拼接热词技术栈）
+- Mock 模式：仅在未配置 DASHSCOPE_API_KEY 或显式设置 ASR_MOCK=true 时返回演示文本；
+  已配置真实 Key 时，识别失败直接抛错、识别为空返回空文本，绝不伪造转写内容。
 """
 
 import os
@@ -11,12 +12,13 @@ import time
 
 DASHSCOPE_API_KEY = os.environ.get("DASHSCOPE_API_KEY", "").strip()
 ASR_MODEL_REALTIME = os.environ.get("ASR_MODEL_REALTIME", "paraformer-realtime-v2")
+ASR_MOCK = os.environ.get("ASR_MOCK", "").strip().lower() in ("1", "true", "yes")
 
 _phrase_id_cache = {"id": None, "key": None}
 
 
 def _is_live() -> bool:
-    return bool(DASHSCOPE_API_KEY)
+    return bool(DASHSCOPE_API_KEY) and not ASR_MOCK
 
 
 class _NoopCallback:
@@ -88,6 +90,7 @@ def recognize(audio_bytes: bytes, format_: str = "wav", hotwords: str = "") -> d
         time.sleep(0.08)  # 模拟识别耗时，便于前端观察状态流转
         return {"text": _mock_text(hotwords_list), "confidence": 0.95, "durationMs": duration_ms}
 
+    # 真实链路：任何失败都必须显式上抛（绝不返回伪造文本），由后端/前端提示用户重答
     try:
         import tempfile
         from dashscope.audio.asr import Recognition
@@ -103,17 +106,16 @@ def recognize(audio_bytes: bytes, format_: str = "wav", hotwords: str = "") -> d
             if result is None or getattr(result, "status_code", -1) != 200:
                 raise RuntimeError(getattr(result, "message", "asr failed"))
             text = _extract_text(result.get_sentence())
-            if not text:
-                raise RuntimeError("asr empty result")
-            return {"text": text, "confidence": 0.93, "durationMs": duration_ms}
+            # 静音/未说话时真实 ASR 会返回 200 且无文本：原样返回空文本，后端会提示"未识别到有效语音内容"
+            return {"text": text, "confidence": 0.93 if text else 0.0, "durationMs": duration_ms}
         finally:
             try:
                 os.unlink(tmp)
             except OSError:
                 pass
     except Exception as exc:
-        print(f"[asr] recognize failed, fallback to mock: {exc}")
-        return {"text": _mock_text(hotwords_list), "confidence": 0.90, "durationMs": duration_ms}
+        print(f"[asr] recognize failed: {exc}")
+        raise RuntimeError(f"ASR 识别失败: {exc}") from exc
 
 
 def _extract_text(sentence):

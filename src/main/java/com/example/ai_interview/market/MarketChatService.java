@@ -63,6 +63,21 @@ public class MarketChatService {
         }
         List<MarketConversation> convs = conversationMapper.selectList(wrapper);
 
+        // 过滤对方账号已不存在的孤儿会话（如账号被清理后残留的空会话，避免列表出现无名称的“会话”）
+        Set<Long> counterpartIds = convs.stream()
+                .map(c -> isCompany ? c.getStudentId() : c.getCompanyId())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!counterpartIds.isEmpty()) {
+            Set<Long> existingIds = userMapper.selectList(Wrappers.<User>lambdaQuery()
+                            .in(User::getId, counterpartIds)).stream()
+                    .map(User::getId)
+                    .collect(Collectors.toSet());
+            convs = convs.stream()
+                    .filter(c -> existingIds.contains(isCompany ? c.getStudentId() : c.getCompanyId()))
+                    .collect(Collectors.toList());
+        }
+
         // 求职者视角过滤已被拉黑企业
         if (!isCompany) {
             Set<Long> blackIds = blacklistMapper.selectList(Wrappers.<MarketUserBlacklist>lambdaQuery()

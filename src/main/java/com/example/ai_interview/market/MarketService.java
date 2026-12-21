@@ -104,28 +104,40 @@ public class MarketService {
                                       String keyword, int page, int size) {
         page = Math.max(1, page);
         size = Math.min(50, Math.max(1, size));
+        String cat = category == null ? null : category.trim();
+        if (cat != null && !cat.isEmpty() && !MarketConstants.CATEGORIES.contains(cat)) {
+            throw BizException.param("无效的岗位分类：" + cat);
+        }
+        String wt = workType == null ? null : workType.trim();
+        if (wt != null && !wt.isEmpty() && !MarketConstants.WORK_TYPES.contains(wt)) {
+            throw BizException.param("无效的兼职类型：" + wt);
+        }
+        String cityFilter = city == null ? null : city.trim();
+        String kw = keyword == null ? null : keyword.trim();
+        if (kw != null && kw.length() > 50) {
+            throw BizException.param("搜索关键词最多 50 字");
+        }
         Long uid = UserContext.getUserId();
         var wrapper = Wrappers.<MarketJob>lambdaQuery()
                 .eq(MarketJob::getStatus, MarketConstants.JOB_PUBLISHED)
-                .eq(category != null && !category.isBlank(), MarketJob::getCategory, category)
-                .eq(workType != null && !workType.isBlank(), MarketJob::getWorkType, workType)
-                .eq(city != null && !city.isBlank(), MarketJob::getCity, city)
-                .and(keyword != null && !keyword.isBlank(), w -> w
-                        .like(MarketJob::getTitle, keyword).or()
-                        .like(MarketJob::getDescription, keyword))
-                .orderByDesc(MarketJob::getPublishedAt);
-        // 求职者拉黑的企业岗位不可见
+                .eq(cat != null && !cat.isEmpty(), MarketJob::getCategory, cat)
+                .eq(wt != null && !wt.isEmpty(), MarketJob::getWorkType, wt)
+                .eq(cityFilter != null && !cityFilter.isEmpty(), MarketJob::getCity, cityFilter)
+                .and(kw != null && !kw.isEmpty(), w -> w
+                        .like(MarketJob::getTitle, kw).or()
+                        .like(MarketJob::getDescription, kw))
+                .orderByDesc(MarketJob::getPublishedAt)
+                .orderByDesc(MarketJob::getId);
+        // 求职者拉黑的企业岗位不可见（SQL 层排除并分页）
         Set<Long> blackCompanyIds = blackCompanyIds(uid);
-        List<MarketJob> all = jobMapper.selectList(wrapper);
-        List<MarketJob> visible = blackCompanyIds.isEmpty() ? all
-                : all.stream().filter(j -> !blackCompanyIds.contains(j.getCompanyId())).collect(Collectors.toList());
-        int total = visible.size();
-        int from = Math.min(total, (page - 1) * size);
-        int to = Math.min(total, from + size);
-        List<JobVO> records = visible.subList(from, to).stream()
+        if (!blackCompanyIds.isEmpty()) {
+            wrapper.notIn(MarketJob::getCompanyId, blackCompanyIds);
+        }
+        Page<MarketJob> p = jobMapper.selectPage(new Page<>(page, size), wrapper);
+        List<JobVO> records = p.getRecords().stream()
                 .map(j -> toVO(j, uid))
                 .collect(Collectors.toList());
-        return new PageResult<>(records, total, page, size);
+        return new PageResult<>(records, p.getTotal(), page, size);
     }
 
     /** 岗位详情：浏览量 +1，返回带完整信息与登录标志的 VO。 */
@@ -135,12 +147,18 @@ public class MarketService {
         if (job == null) {
             throw BizException.param("岗位不存在");
         }
+        Long uid = UserContext.getUserId();
+        // 非在招岗位（草稿/被驳回/已下架）仅本企业可查看，避免公开接口泄露未发布岗位
+        boolean owner = uid != null && uid.equals(job.getCompanyId());
+        if (!MarketConstants.JOB_PUBLISHED.equals(job.getStatus()) && !owner) {
+            throw BizException.param("岗位不存在或已下架");
+        }
         // 浏览量仅对在招岗位累计
         if (MarketConstants.JOB_PUBLISHED.equals(job.getStatus())) {
             job.setViewCount((job.getViewCount() == null ? 0 : job.getViewCount()) + 1);
             jobMapper.updateById(job);
         }
-        return toVO(job, UserContext.getUserId());
+        return toVO(job, uid);
     }
 
     /** 企业公开主页：企业信息 + 在招岗位。 */
@@ -224,11 +242,11 @@ public class MarketService {
         QueryWrapper<MarketFavorite> wrapper = Wrappers.query();
         wrapper.eq("user_id", uid);
         if (category != null && !category.isEmpty()) {
-            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_favorite.job_id AND j.category = {0})", category);
+            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_job_favorite.job_id AND j.category = {0})", category);
         }
         if (kw != null && !kw.isEmpty()) {
             String like = escapeLike(kw);
-            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_favorite.job_id"
+            wrapper.apply("EXISTS (SELECT 1 FROM market_job j WHERE j.id = market_job_favorite.job_id"
                     + " AND (j.title LIKE {0} OR j.description LIKE {0} OR j.company_name LIKE {0}))", "%" + like + "%");
         }
         wrapper.orderByDesc("created_at");

@@ -2,7 +2,7 @@
   <div>
     <div class="card">
       <div class="detail-head">
-        <h2 style="margin:0;">岗位审核</h2>
+        <h2 style="margin:0;">企业管理</h2>
         <div class="row" style="gap:6px;margin-left:auto;">
           <span class="pill" :class="{ active: status === 'pending' }" @click="setStatus('pending')">待审核</span>
           <span class="pill" :class="{ active: status === 'done' }" @click="setStatus('done')">已处理</span>
@@ -22,6 +22,7 @@
             </div>
             <span v-if="riskOf(a)" class="st-tag" :class="riskOf(a)[1]">{{ riskOf(a)[0] }}</span>
           </div>
+          <div v-if="a.riskReason" style="font-size:11px;color:var(--warn);margin-top:6px;">🤖 AI 判定理由：{{ a.riskReason }}</div>
           <div v-if="a.job" class="meta" style="font-size:12px;color:var(--muted);">
             <span>{{ workTypeLabel(a.job.workType) }} · {{ a.job.salaryText || '-' }} · {{ a.job.city || '' }} · 📮 {{ a.job.applyCount || 0 }}</span>
           </div>
@@ -142,9 +143,9 @@ async function loadCompanyAudits() {
     /* ignore */
   }
 }
-async function auditAction(id: number, result: string) {
+async function auditAction(id: number, result: string, description = '') {
   try {
-    await http.post('/market/admin/audits/' + id + '/action', { result, description: '' })
+    await http.post('/market/admin/audits/' + id + '/action', { result, description })
     ElMessage.success(result === 'approved' ? '已通过上架' : '已驳回')
     load(page.value)
   } catch (e: any) {
@@ -158,7 +159,7 @@ async function auditReject(id: number) {
     ElMessage.warning('驳回理由不能为空')
     return
   }
-  await auditAction(id, 'rejected')
+  await auditAction(id, 'rejected', desc.trim())
 }
 async function companyAuditAction(userId: number, result: string, reason = '') {
   try {

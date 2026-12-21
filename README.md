@@ -21,12 +21,24 @@ verify/                                  # 接口请求/响应验收样本
 *.md                                     # 需求、系统设计、数据库设计、接口设计、部署文档
 ```
 
+## 文档清单
+
+| 文档 | 说明 | 版本 |
+| --- | --- | --- |
+| [需求规格说明书.md](需求规格说明书.md) | 功能/非功能需求、验收标准、各迭代落地改进项 | v1.2 |
+| [系统设计文档.md](系统设计文档.md) | 架构、技术选型、模块划分、核心流程与关键决策 | v1.2 |
+| [接口设计文档.md](接口设计文档.md) | 接口规范、错误码、接口清单与详情（含 v1.2 新增接口） | v1.2 |
+| [数据库设计文档.md](数据库设计文档.md) | 36 张表数据字典、索引与约束、数据口径说明 | v1.2 |
+| [部署文档.md](部署文档.md) | 环境要求、数据库初始化、配置、构建与验收清单 | v1.2 |
+| [PRODUCT.md](PRODUCT.md) / [HELP.md](HELP.md) | 产品说明与用户帮助手册 | v1.2 |
+| [frontend/README.md](frontend/README.md) | Vue 前端工程开发、构建与主题约定 | — |
+
 ## 本地运行步骤
 
 1. 初始化数据库（依次执行 db/schema.sql、db/market_schema.sql，可选加载 db/seed_*.sql 演示数据）
-2. 配置环境变量（必填 JWT_SECRET；接入真实 AI 需 DEEPSEEK_API_KEY，断网演示设 LLM_MOCK=true）
-3. 启动后端（./gradlew.bat bootRun，默认端口 8081，自动托管 login.html / forum.html / room.html）
-4. 启动前端（可选：cd frontend && npm install && npm run dev，访问 http://localhost:5173）
+2. 配置环境变量：复制 `.env.example` 为项目根目录 `.env`（已 gitignore）并填写真实值；必填 JWT_SECRET，接入真实 AI 需 DEEPSEEK_API_KEY（以上两项均可直接用环境变量覆盖），断网演示设 LLM_MOCK=true
+3. 启动后端（./gradlew.bat bootRun，默认端口 8081，自动托管 Vue 单页应用 index.html，路由为 hash 模式 #/login、#/forum、#/rooms/:token）
+4. 前端开发（可选：cd frontend && npm install && npm run dev，访问 http://localhost:5173；npm run build 会输出到 src/main/resources/static）
 
 ## 配置说明
 
@@ -38,4 +50,4 @@ Redis：7.x，默认 localhost:6379，用于讨论区限流与登录态辅助；
 
 AI 与语音：DEEPSEEK_API_KEY 仅从环境变量读取，LLM_MOCK=true 时返回固定 JSON 供断网演示；DASHSCOPE_API_KEY 缺失时语音侧车 ASR/TTS 自动 Mock；语音侧车默认 http://127.0.0.1:8001，VOICE_AUTO_START 默认 true。
 
-服务与上传：后端端口 8081，同时托管 login.html / forum.html / room.html 与 /swagger-ui.html；UPLOAD_DIR 默认 ./uploads，单文件上限 10MB。
+服务与上传：后端端口 8081，同时托管前端单页应用（index.html）与 /swagger-ui.html；UPLOAD_DIR 默认 ./uploads，单文件上限 10MB。

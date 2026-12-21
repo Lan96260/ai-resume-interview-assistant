@@ -15,6 +15,11 @@ import os
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from env_loader import load_env
+
+# 先加载项目根目录 .env，再导入读取 DASHSCOPE_API_KEY 的 asr/tts 模块
+load_env()
+
 import asr
 import tts
 
@@ -28,7 +33,8 @@ TTS_MODEL = os.environ.get("TTS_MODEL", "cosyvoice-v2")
 def health():
     return {
         "status": "up",
-        "asr_live": bool(asr.DASHSCOPE_API_KEY),
+        "asr_live": asr._is_live(),
+        "asr_mock": bool(asr.ASR_MOCK),
         "tts_live": tts._is_live(),
         "asr_model": ASR_MODEL_REALTIME,
         "tts_model": TTS_MODEL,
@@ -44,7 +50,11 @@ async def asr_endpoint(file: UploadFile = File(...),
         raise HTTPException(status_code=400, detail="empty audio file")
     fmt = (format or "wav").lower().lstrip(".")
     # ASR 是阻塞调用，放线程池执行，避免冻结事件循环串行化并发请求
-    return await asyncio.to_thread(asr.recognize, data, format_=fmt, hotwords=hotwords)
+    try:
+        return await asyncio.to_thread(asr.recognize, data, format_=fmt, hotwords=hotwords)
+    except RuntimeError as exc:
+        # 真实识别失败：明确返回错误，不伪造转写文本
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.post("/tts")

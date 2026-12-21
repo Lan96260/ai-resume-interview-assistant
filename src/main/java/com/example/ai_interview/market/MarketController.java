@@ -3,6 +3,7 @@ package com.example.ai_interview.market;
 import com.example.ai_interview.auth.UserVO;
 import com.example.ai_interview.common.Result;
 import com.example.ai_interview.forum.PageResult;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -154,7 +155,7 @@ public class MarketController {
 
     /** 更新求职者资料。 */
     @PostMapping("/profile")
-    public Result<com.example.ai_interview.auth.UserVO> updateProfile(@RequestBody ProfileUpdateRequest req) {
+    public Result<com.example.ai_interview.auth.UserVO> updateProfile(@Valid @RequestBody ProfileUpdateRequest req) {
         return Result.ok(marketService.updateProfile(req));
     }
 }

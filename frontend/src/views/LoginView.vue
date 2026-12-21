@@ -164,6 +164,7 @@ async function doSubmit() {
     userStore.setToken(d.token)
     await userStore.fetchMe()
     ElMessage.success(`欢迎回来，${userStore.user?.nickname || roleMap[role.value] || '用户'}`)
+    try { sessionStorage.setItem('forum_view', 'market') } catch (e) { /* ignore */ }
     router.push('/forum')
   } catch (e: any) {
     ElMessage.error((mode.value === 'register' ? '注册失败：' : '登录失败：') + (e?.message || '网络错误'))

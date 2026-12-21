@@ -2,6 +2,7 @@ package com.example.ai_interview.config;
 
 import com.example.ai_interview.admin.VisitLogInterceptor;
 import com.example.ai_interview.common.AuthInterceptor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -19,6 +20,10 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
     private final VisitLogInterceptor visitLogInterceptor;
+
+    /** 允许跨域的前端来源（默认仅本机开发端口，可用 CORS_ALLOWED_ORIGIN_PATTERNS 覆盖）。 */
+    @Value("${app.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*}")
+    private String[] allowedOriginPatterns;
 
     public WebConfig(AuthInterceptor authInterceptor,
                      VisitLogInterceptor visitLogInterceptor) {
@@ -50,17 +55,17 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(org.springframework.web.servlet.config.annotation.ViewControllerRegistry registry) {
-        // 首页：默认进入登录页；用户登录/选择游客后由 login.html 跳转到论坛页
-        registry.addViewController("/").setViewName("redirect:/login.html");
+        // 首页：切入新版 Vue 前端（index.html），登录由 Vue 路由接管
+        registry.addViewController("/").setViewName("forward:/index.html");
     }
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
-                .allowedOriginPatterns("*")
+                .allowedOriginPatterns(allowedOriginPatterns)
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
-                .allowCredentials(true)
+                .allowCredentials(false)
                 .maxAge(3600);
     }
 }

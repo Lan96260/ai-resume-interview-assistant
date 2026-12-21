@@ -82,6 +82,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '@/api/request'
+import { openMarketJob } from '@/utils/jobNav'
 import { useUserStore } from '@/stores/user'
 import { fmtTime, tagLabel, esc } from '@/utils/format'
 
@@ -106,7 +107,7 @@ function openDetail(id: number) {
   emit('open-detail', id)
 }
 function openJob(id: number) {
-  router.push({ path: '/forum', query: { view: 'market', job: String(id) } })
+  openMarketJob(router, id)
 }
 function openCompany(id: number) {
   router.push({ path: '/forum', query: { view: 'market' } })

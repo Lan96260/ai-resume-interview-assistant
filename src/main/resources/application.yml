@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: ai-interview
+  # 本地真实 Key 等环境变量统一放在项目根目录 .env（已加入 .gitignore），随应用自动加载
+  config:
+    import: optional:file:./.env[.properties]
   web:
     resources:
       # 开发期静态资源实时读取 src 源码目录，改完刷新浏览器即生效，无需同步 build 副本（保留默认位置兜底）

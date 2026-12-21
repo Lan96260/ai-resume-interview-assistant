@@ -184,8 +184,27 @@
           <div v-if="(detJob.tags || []).length" class="card" style="margin-top:12px;"><h2>标签</h2><div class="row" style="gap:6px;"><span v-for="t in detJob.tags" :key="t" class="st-tag" style="background:var(--panel2);color:var(--muted);">{{ t }}</span></div></div>
           <div v-if="(detJob.requirements || []).length" class="card" style="margin-top:12px;"><h2>任职要求</h2><div style="font-size:13px;line-height:1.9;"><template v-for="(r, i) in detJob.requirements" :key="i">• {{ r }}<br></template></div></div>
           <div class="card" style="margin-top:12px;"><h2>岗位描述</h2><div class="detail-content" style="font-size:13px;white-space:pre-wrap;">{{ detJob.description || '-' }}</div></div>
-          <div v-if="userStore.user?.role === 'user' && detJob.status === 'published'" class="row" style="justify-content:flex-end;margin-top:14px;gap:8px;">
-              <button class="sm" style="flex:none;" :disabled="!!detJob.applied" @click="apply(detJob.id)">{{ detJob.applied ? '✅ 已投递' : '📮 立即投递' }}</button>
+          <div v-if="userStore.user?.role === 'user' && detJob.status === 'published'" class="row" style="justify-content:flex-end;margin-top:14px;gap:8px;flex-wrap:wrap;align-items:center;">
+              <template v-if="!detJob.applied">
+                <span style="font-size:12px;color:var(--muted);flex:none;">投递简历：</span>
+                <el-select
+                  v-model="applyResumeId"
+                  placeholder="请选择用于投递的简历"
+                  size="small"
+                  style="width:240px;"
+                  :loading="resumeLoading"
+                  no-data-text="暂无简历，请先上传简历"
+                >
+                  <el-option
+                    v-for="r in myResumes"
+                    :key="r.id"
+                    :label="'#' + r.id + ' ' + (r.fileName || '未命名简历')"
+                    :value="r.id"
+                  />
+                </el-select>
+                <button v-if="!resumeLoading && !myResumes.length" class="ghost sm" style="flex:none;" @click="goMyResume">📄 去上传简历</button>
+              </template>
+              <button class="sm" style="flex:none;" :disabled="!!detJob.applied || applying" @click="apply(detJob.id)">{{ detJob.applied ? '✅ 已投递' : (applying ? '投递中…' : '📮 立即投递') }}</button>
               <button class="ghost sm" style="flex:none;" @click="chatWithCompany(detJob.companyId, detJob.applied)">💬 和企业聊聊</button>
           </div>
         </div>
@@ -250,15 +269,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '@/api/request'
 import { useUserStore } from '@/stores/user'
+import { consumePendingMarketJob } from '@/utils/jobNav'
 import { fmtTime, esc } from '@/utils/format'
 
 const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
 
 const WORKTYPE: Record<string, string> = { part_time: '兼职', internship: '实习', project: '项目制', full_time: '全职' }
@@ -312,6 +331,37 @@ const reportOpen = ref(false)
 const reportJobId = ref<number | null>(null)
 const reportReason = ref('false_info')
 const reportDetail = ref('')
+
+/** 投递时选择简历 */
+const myResumes = ref<any[]>([])
+const resumeLoading = ref(false)
+const applyResumeId = ref<number | null>(null)
+const applying = ref(false)
+
+async function loadMyResumes() {
+  if (!userStore.token || (userStore.user && userStore.user.role !== 'user')) {
+    myResumes.value = []
+    applyResumeId.value = null
+    return
+  }
+  resumeLoading.value = true
+  try {
+    const list: any[] = await http.get('/resumes')
+    myResumes.value = Array.isArray(list) ? list : []
+    if (!myResumes.value.some((r) => r.id === applyResumeId.value)) {
+      applyResumeId.value = myResumes.value.length ? myResumes.value[0].id : null
+    }
+  } catch (e) {
+    myResumes.value = []
+    applyResumeId.value = null
+  } finally {
+    resumeLoading.value = false
+  }
+}
+function goMyResume() {
+  closeDet()
+  router.push({ path: '/forum', query: { view: 'me' } })
+}
 
 async function loadCategories() {
   if (categoriesLoaded) return
@@ -431,6 +481,7 @@ async function openJob(id: number) {
     detJob.value = j
     detCompany.value = null
     detOpen.value = true
+    loadMyResumes()
   } catch (e: any) {
     ElMessage.error(e.message)
   }
@@ -503,13 +554,31 @@ async function apply(jobId: number) {
     ElMessage.warning('登录后即可投递岗位')
     return
   }
+  if (resumeLoading.value) {
+    ElMessage.info('正在加载简历列表，请稍候')
+    return
+  }
+  if (!myResumes.value.length) {
+    await loadMyResumes()
+  }
+  if (!myResumes.value.length) {
+    ElMessage.warning('你还没有简历，请先到「个人中心 → 我的简历」上传简历后再投递')
+    return
+  }
+  if (!applyResumeId.value) {
+    ElMessage.warning('请先选择用于投递的简历')
+    return
+  }
+  applying.value = true
   try {
-    await http.post('/market/applies', { jobId })
+    await http.post('/market/applies', { jobId, resumeId: applyResumeId.value })
     ElMessage.success('投递成功！可在「我的消息」与企业在线沟通')
     if (detJob.value && detJob.value.id === jobId) detJob.value.applied = true
     reloadJobs(page.value)
   } catch (e: any) {
     ElMessage.error(e.message)
+  } finally {
+    applying.value = false
   }
 }
 function chatWithCompany(cid: number, applied: boolean) {
@@ -574,19 +643,14 @@ async function adminOffline(jobId: number) {
 onMounted(() => {
   loadCategories()
   reloadJobs(1)
+  loadMyResumes()
+  // 仅处理 SPA 内「查看岗位」的一次性跳转；刷新时 pendingJobId 已清空，只展示岗位市场列表
+  const pendingId = consumePendingMarketJob()
+  if (pendingId != null && Number.isFinite(pendingId) && pendingId > 0) {
+    openJob(pendingId)
+    router.replace({ path: '/forum', query: { view: 'market' } })
+  }
 })
-
-/** 支持从其他视图携带 ?job=ID 直接打开岗位详情 */
-watch(
-  () => route.query.job,
-  (v) => {
-    if (v && v !== '' && typeof v === 'string') {
-      const id = Number(v)
-      if (Number.isFinite(id) && id > 0) openJob(id)
-    }
-  },
-  { immediate: true }
-)
 
 defineExpose({ refresh: () => { loadCategories(); reloadJobs(page.value) } })
 </script>

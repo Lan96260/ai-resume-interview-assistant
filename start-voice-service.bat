@@ -21,8 +21,15 @@ if not errorlevel 1 (
 )
 
 where python >nul 2>nul
-if errorlevel 1 (
-  echo [voice-service] python not found in PATH, skip autostart.
+set "PY_EXE="
+python -c "import uvicorn" >nul 2>nul
+if not errorlevel 1 set "PY_EXE=python"
+if not defined PY_EXE (
+  py -3 -c "import uvicorn" >nul 2>nul
+  if not errorlevel 1 set "PY_EXE=py -3"
+)
+if not defined PY_EXE (
+  echo [voice-service] no python with uvicorn found in PATH, skip autostart.
   exit /b 2
 )
 
@@ -31,6 +38,6 @@ if not exist "%VOICE_DIR%\main.py" (
   exit /b 3
 )
 
-echo [voice-service] starting uvicorn on 0.0.0.0:%PORT% ...
-start "voice-service-%PORT%" /min cmd /c "cd /d ""%VOICE_DIR%"" && python -m uvicorn main:app --host 0.0.0.0 --port %PORT%"
+echo [voice-service] starting uvicorn on 0.0.0.0:%PORT% ... (interpreter: !PY_EXE!)
+start "voice-service-%PORT%" /min cmd /c "cd /d ""%VOICE_DIR%"" && !PY_EXE! -m uvicorn main:app --host 0.0.0.0 --port %PORT%"
 exit /b 0

@@ -1,6 +1,6 @@
 <template>
   <div class="app-shell">
-    <aside class="side">
+    <aside class="side" :class="{ 'mobile-open': mobileNavOpen }">
       <!-- 品牌 -->
       <div class="brand">
         <div class="brand-logo" title="兼程 · AI 面试">
@@ -28,6 +28,11 @@
           <span class="nav-ico">💼</span>岗位市场
         </div>
 
+        <!-- 管理员：我的收藏（岗位市场下方） -->
+        <div v-if="role === 'admin'" class="nav-item" :class="{ on: currentView === 'afav' }" @click="switchView('afav')">
+          <span class="nav-ico">⭐</span>我的收藏
+        </div>
+
         <!-- 人才市场（企业） -->
         <div v-if="role === 'company'" class="nav-item" :class="{ on: currentView === 'talent' }" @click="switchView('talent')">
           <span class="nav-ico">🧑‍💼</span>人才市场
@@ -50,6 +55,9 @@
         <template v-if="role === 'user'">
           <div class="nav-item js-role-user" @click="goInterview">
             <span class="nav-ico">🎤</span>模拟面试
+          </div>
+          <div class="nav-item js-role-user" @click="ElMessage.info('AI 代投建设中，敬请期待')">
+            <span class="nav-ico">🤖</span>AI代投
           </div>
           <div class="nav-item" :class="{ on: currentView === 'match' }" @click="switchView('match')">
             <span class="nav-ico">📊</span>匹配度分析
@@ -83,6 +91,7 @@
               <div class="nav-sub-item" :class="{ on: currentView === 'cjobs' }" @click="switchView('cjobs')">岗位管理</div>
               <div class="nav-sub-item" :class="{ on: currentView === 'ccandidates' }" @click="switchView('ccandidates')">候选人管理</div>
               <div class="nav-sub-item" :class="{ on: currentView === 'cfav' }" @click="switchView('cfav')">我的收藏</div>
+              <div class="nav-sub-item" :class="{ on: currentView === 'cblacklist' }" @click="switchView('cblacklist')">黑名单管理</div>
               <div class="nav-sub-item" :class="{ on: currentView === 'chat' }" @click="switchView('chat')">我的消息</div>
             </div>
           </div>
@@ -97,7 +106,7 @@
             </div>
             <div class="nav-sub">
               <div class="nav-sub-item" :class="{ on: currentView === 'ausers' }" @click="switchView('ausers')">用户管理</div>
-              <div class="nav-sub-item" :class="{ on: currentView === 'aaudits' }" @click="switchView('aaudits')">岗位审核</div>
+              <div class="nav-sub-item" :class="{ on: currentView === 'aaudits' }" @click="switchView('aaudits')">企业管理</div>
               <div class="nav-sub-item" :class="{ on: currentView === 'aforum' }" @click="switchView('aforum')">论坛管理</div>
               <div class="nav-sub-item" :class="{ on: currentView === 'chat' }" @click="switchView('chat')">我的消息</div>
             </div>
@@ -132,9 +141,14 @@
       </div>
     </aside>
 
+    <div v-if="mobileNavOpen" class="mobile-nav-mask" @click="mobileNavOpen = false"></div>
+
     <div class="main-col">
       <header class="topbar">
-        <div class="topbar-title">{{ pageTitle }}</div>
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" aria-label="打开导航菜单" @click="mobileNavOpen = !mobileNavOpen">☰</button>
+          <div class="topbar-title">{{ pageTitle }}</div>
+        </div>
         <div class="topbar-user">
           <button class="bell" @click="switchView('chat')" title="我的消息 · 快捷入口">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -164,7 +178,7 @@
 
       <!-- 内容区：按当前视图渲染对应组件 -->
       <div class="wrap">
-        <component ref="activeViewRef" :is="currentComp" :key="currentView" @open-detail="openPostDetail" @published="openPostDetail" @cancel="switchView('list')" />
+        <component ref="activeViewRef" :is="currentComp" :key="currentView" @open-detail="openPostDetail" @published="openPostDetail" @cancel="switchView('list')" @go-post="switchView('post')" />
       </div>
     </div>
 
@@ -197,6 +211,10 @@
             <span class="sf-ico">🎧</span>
             <span class="sf-txt"><b>我的客服</b><i>AI 智能客服在线解答疑难</i></span>
           </button>
+          <button class="set-feature" @click="openAcct">
+            <span class="sf-ico">🔒</span>
+            <span class="sf-txt"><b>账号安全</b><i>修改登录邮箱与密码</i></span>
+          </button>
           <button class="set-feature" @click="switchAccount">
             <span class="sf-ico">🔄</span>
             <span class="sf-txt"><b>切换账号</b><i>退出当前账号并跳转到登录页</i></span>
@@ -205,6 +223,29 @@
             <span class="sf-ico">🗑️</span>
             <span class="sf-txt"><b>注销账号</b><i>永久注销当前账号，注销后无法恢复</i></span>
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 账号安全弹窗（修改邮箱 / 密码） -->
+    <div v-if="acctOpen" class="modal-mask" @click.self="closeAcct">
+      <div class="modal" style="max-width:460px;">
+        <div class="detail-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h3 style="margin:0;">账号安全</h3>
+          <button class="ghost sm" @click="closeAcct">关闭</button>
+        </div>
+        <div class="set-lbl">修改邮箱</div>
+        <div class="row" style="gap:8px;margin-bottom:16px;flex-wrap:wrap;">
+          <input v-model.trim="acctOldEmail" type="email" placeholder="旧邮箱（当前登录邮箱，用于验证）" autocomplete="off" spellcheck="false" style="flex:1;min-width:120px;">
+          <input v-model.trim="acctNewEmail" type="email" placeholder="新邮箱" autocomplete="off" spellcheck="false" style="flex:1;min-width:120px;">
+          <button class="sm" @click="submitEmailChange">保存</button>
+        </div>
+        <div class="set-lbl">修改密码</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;">
+          <input v-model="acctOldPass" type="password" placeholder="当前密码" style="flex:1;min-width:120px;">
+          <input v-model="acctNewPass" type="password" placeholder="新密码（6-64位）" style="flex:1;min-width:120px;">
+          <input v-model="acctNewPassConfirm" type="password" placeholder="确认新密码" style="flex:1;min-width:120px;">
+          <button class="sm" @click="submitPasswordChange">保存</button>
         </div>
       </div>
     </div>
@@ -262,6 +303,8 @@ import CworkbenchView from './forum/CworkbenchView.vue'
 import CjobsView from './forum/CjobsView.vue'
 import CcandidatesView from './forum/CcandidatesView.vue'
 import CfavView from './forum/CfavView.vue'
+import AfavView from './forum/AfavView.vue'
+import CblacklistView from './forum/CblacklistView.vue'
 import AusersView from './forum/AusersView.vue'
 import AauditsView from './forum/AauditsView.vue'
 import AforumView from './forum/AforumView.vue'
@@ -330,25 +373,22 @@ const PAGE_TITLES: Record<string, string> = {
   list: '求职论坛 · 浏览讨论', post: '求职论坛 · 发布分享', mine: '求职论坛 · 我发布的',
   market: '岗位市场', applies: '投递记录', sessions: '面试记录', me: '我的简历',
   match: '匹配度分析',
-  fav: '我的收藏', chat: '我的消息', stats: '成本看板',
+  fav: '我的收藏', afav: '我的收藏', chat: '我的消息', stats: '成本看板',
   talent: '人才市场', cworkbench: '企业工作台',
-  cjobs: '岗位管理', ccandidates: '候选人管理', cfav: '我的收藏',
-  ausers: '用户管理', aaudits: '岗位审核', aforum: '论坛管理', adashboard: '数据看板',
+  cjobs: '岗位管理', ccandidates: '候选人管理', cfav: '我的收藏', cblacklist: '黑名单管理',
+  ausers: '用户管理', aaudits: '企业管理', aforum: '论坛管理', adashboard: '数据看板',
   aperf: '性能看板'
 }
 
 /** 当前视图状态 */
 const currentView = ref<string>('market')
-/** 记住当前所在页面，刷新后恢复 */
-watch(currentView, (v) => {
-  try { sessionStorage.setItem('forum_view', v) } catch (e) { /* ignore */ }
-})
 /** 子组件注册表：已迁移的用真组件，未迁移的用占位组件 */
 const VUE_VIEWS: Record<string, any> = {
   list: ListView,
   post: PostView,
   mine: MyPostsView,
   fav: FavoritesView,
+  afav: AfavView,
   me: ProfileView,
   applies: AppliesView,
   sessions: SessionsView,
@@ -360,6 +400,7 @@ const VUE_VIEWS: Record<string, any> = {
   cjobs: CjobsView,
   ccandidates: CcandidatesView,
   cfav: CfavView,
+  cblacklist: CblacklistView,
   ausers: AusersView,
   aaudits: AauditsView,
   aforum: AforumView,
@@ -374,6 +415,7 @@ const currentComp = computed<any>(() => {
 const pageTitle = computed(() => PAGE_TITLES[currentView.value] || '求职中心')
 
 const navOpen = ref<Record<string, boolean>>({ forum: true, me: true, cme: true, admin: true })
+const mobileNavOpen = ref(false)
 const settingsOpen = ref(false)
 const userMenuOpen = ref(false)
 const activeViewRef = ref()
@@ -397,9 +439,30 @@ function toggleNav(key: string) {
   navOpen.value[key] = !navOpen.value[key]
 }
 
+let bootstrapped = false
+
+function saveLastView(v: string) {
+  try { sessionStorage.setItem('forum_view', v) } catch (e) { /* ignore */ }
+}
+
+/** 应用视图（不做权限校验，内部使用） */
+function applyView(v: string) {
+  currentView.value = v
+  saveLastView(v)
+  mobileNavOpen.value = false
+  closeSettings()
+  closeUserMenu()
+}
+
+/** 将当前视图同步到 URL 的 view 参数（保留其它参数，如 post/student 等） */
+function syncViewToUrl(v: string) {
+  if (route.query.view === v) return
+  router.replace({ path: '/forum', query: { ...route.query, view: v } }).catch(() => {})
+}
+
 function switchView(v: string) {
-  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav']
-  const adminOnly = ['ausers', 'aaudits', 'aforum', 'adashboard', 'aperf', 'stats']
+  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav', 'cblacklist']
+  const adminOnly = ['ausers', 'aaudits', 'aforum', 'afav', 'adashboard', 'aperf', 'stats']
   if (v === 'fav' && !userStore.token) { ElMessage.warning('请先登录后查看我的收藏'); return }
   if (v === 'match' && !userStore.token) { ElMessage.warning('请先登录后使用匹配度分析'); return }
   if (companyOnly.includes(v)) {
@@ -414,24 +477,52 @@ function switchView(v: string) {
       return
     }
   }
-  currentView.value = v
-  closeSettings()
-  closeUserMenu()
+  applyView(v)
+  syncViewToUrl(v)
 }
 
-/** 刷新后恢复到上次所在页面；未登录时只恢复公开视图 */
-function restoreLastView() {
-  if (route.query.view) return // 带显式 view 参数时以该导航为准
-  let v: string | null = null
-  try {
-    v = sessionStorage.getItem('forum_view')
-  } catch (e) {
-    /* ignore */
+/**
+ * 启动/刷新时的视图恢复：
+ * - 未登录：默认岗位市场页面；
+ * - 已登录：停留在刷新前所在页面（无记录时按 URL 参数或默认岗位市场）。
+ */
+async function restoreLastView() {
+  userStore.loadFromStorage()
+  if (!userStore.token) {
+    userStore.user = null
+    applyView('market')
+    syncViewToUrl('market')
+    bootstrapped = true
+    return
   }
-  if (!v || !PAGE_TITLES[v]) return
-  const publicViews = ['list', 'post', 'mine', 'market']
-  if (!userStore.token && !publicViews.includes(v)) return
-  switchView(v)
+  await userStore.fetchMe()
+  // token 失效时拦截器已清理 sessionStorage，这里同步清理并回岗位市场
+  let alive = ''
+  try { alive = sessionStorage.getItem('ai_token') || '' } catch (e) { /* ignore */ }
+  if (!alive) {
+    userStore.setToken('')
+    userStore.user = null
+    applyView('market')
+    syncViewToUrl('market')
+    bootstrapped = true
+    return
+  }
+  let v: string | null = null
+  try { v = sessionStorage.getItem('forum_view') } catch (e) { /* ignore */ }
+  if (!v || !PAGE_TITLES[v]) {
+    const q = route.query.view
+    v = typeof q === 'string' && q && PAGE_TITLES[q] ? q : 'market'
+  }
+  const role = userStore.user?.role
+  const adminOnly = ['ausers', 'aaudits', 'aforum', 'afav', 'adashboard', 'aperf', 'stats']
+  const companyOnly = ['talent', 'cworkbench', 'cjobs', 'ccandidates', 'cfav', 'cblacklist']
+  // 上次停留在当前账号无权访问的页面（如管理员看性能看板后切换成求职者）：回到岗位市场
+  if ((adminOnly.includes(v) && role !== 'admin') || (companyOnly.includes(v) && role !== 'company')) {
+    v = 'market'
+  }
+  applyView(v)
+  syncViewToUrl(v)
+  bootstrapped = true
 }
 
 function goInterview() {
@@ -461,6 +552,92 @@ function openSettings() {
 }
 function closeSettings() {
   settingsOpen.value = false
+}
+
+/** 账号安全：修改邮箱 / 密码 */
+const acctOpen = ref(false)
+const acctOldEmail = ref('')
+const acctNewEmail = ref('')
+const acctOldPass = ref('')
+const acctNewPass = ref('')
+const acctNewPassConfirm = ref('')
+function openAcct() {
+  if (!userStore.token) {
+    ElMessage.warning('请先登录后使用账号安全')
+    return
+  }
+  closeSettings()
+  acctOldEmail.value = ''
+  acctNewEmail.value = ''
+  acctOldPass.value = ''
+  acctNewPass.value = ''
+  acctNewPassConfirm.value = ''
+  acctOpen.value = true
+}
+function closeAcct() {
+  acctOpen.value = false
+}
+function normEmail(v: string) {
+  return (v || '')
+    .replace(/[＠]/g, '@')
+    .replace(/[．。]/g, '.')
+    .replace(/[Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[ａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .trim()
+}
+async function submitEmailChange() {
+  const oldEmail = normEmail(acctOldEmail.value)
+  const newEmail = normEmail(acctNewEmail.value)
+  if (!oldEmail) {
+    ElMessage.warning('请输入当前登录邮箱（旧邮箱）')
+    return
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(oldEmail)) {
+    ElMessage.warning('旧邮箱格式不正确（应形如 user@mail.com），请检查输入')
+    return
+  }
+  if (!newEmail) {
+    ElMessage.warning('请输入新邮箱')
+    return
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+    ElMessage.warning('新邮箱格式不正确（应形如 user@mail.com），请检查输入')
+    return
+  }
+  try {
+    const u = await http.post('/auth/email', { oldEmail, newEmail })
+    if (u) userStore.user = { ...(userStore.user || {}), ...(u as any) }
+    closeAcct()
+    ElMessage.success('邮箱修改成功')
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+async function submitPasswordChange() {
+  const oldPassword = acctOldPass.value || ''
+  const newPassword = acctNewPass.value || ''
+  const confirmPassword = acctNewPassConfirm.value || ''
+  if (!oldPassword) {
+    ElMessage.warning('请输入当前密码')
+    return
+  }
+  if (newPassword.length < 6 || newPassword.length > 64) {
+    ElMessage.warning('新密码长度需在 6-64 之间')
+    return
+  }
+  if (newPassword !== confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  try {
+    await http.post('/auth/password', { oldPassword, newPassword })
+    closeAcct()
+    ElMessage.success('密码修改成功，请使用新密码重新登录')
+    switchAccount()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
 }
 
 function switchAccount() {
@@ -608,21 +785,16 @@ async function supportSend(greeting: boolean) {
 
 /** 启动时同步登录态 */
 onMounted(() => {
-  userStore.loadFromStorage()
-  if (userStore.token) {
-    userStore.fetchMe().then(() => restoreLastView())
-  } else {
-    restoreLastView()
-  }
+  restoreLastView()
 })
 
-/** 路由 query.view 同步（如 ListView 中「去发第一条」） */
+/** 路由 query.view 同步（如 ListView 中「去发第一条」、跨视图跳转）；初始加载交由 restoreLastView 处理 */
 watch(
-  () => route.query.view,
-  (v) => {
+  () => [route.query.view, route.query.nav],
+  ([v]) => {
+    if (!bootstrapped) return
     if (v && typeof v === 'string') switchView(v)
-  },
-  { immediate: true }
+  }
 )
 
 /** 路由 query.post 同步（如聊天中的帖子跳转） */
@@ -661,9 +833,50 @@ watch(
   flex-direction: column;
   min-height: 0;
 }
+.mobile-menu-btn {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+.mobile-nav-mask {
+  display: none;
+}
 @media (max-width: 860px) {
   .side {
-    display: none;
+    display: flex;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(260px, 82vw);
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: none;
+  }
+  .side.mobile-open {
+    transform: translateX(0);
+    box-shadow: 2px 0 18px rgba(0, 0, 0, 0.28);
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+  .mobile-nav-mask {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 55;
   }
 }
 .brand {
@@ -885,9 +1098,18 @@ watch(
     padding: 10px 16px;
   }
 }
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .topbar-title {
   font-size: 15px;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbar-user {
   display: flex;

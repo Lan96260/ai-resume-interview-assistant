@@ -388,11 +388,8 @@ public class MarketAdminService {
                 .orderByDesc(User::getCreatedAt);
         Page<User> p = userMapper.selectPage(new Page<>(page, size), wrapper);
         List<com.example.ai_interview.auth.UserVO> records = p.getRecords().stream()
-                .map(u -> {
-                    com.example.ai_interview.auth.UserVO vo = com.example.ai_interview.auth.UserVO.from(u);
-                    vo.setPasswordHash(u.getPasswordHash()); // 管理端展示密码哈希（BCrypt 不可逆，仅用于排查/比对）
-                    return vo;
-                }).collect(Collectors.toList());
+                .map(com.example.ai_interview.auth.UserVO::from)
+                .collect(Collectors.toList());
         return new PageResult<>(records, p.getTotal(), page, size);
     }
 

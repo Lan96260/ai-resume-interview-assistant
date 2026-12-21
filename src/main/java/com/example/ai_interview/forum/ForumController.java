@@ -72,6 +72,18 @@ public class ForumController {
         return Result.ok();
     }
 
+    /** 下架自己发布的帖子（published→offline，仅作者本人；下架后可编辑重新提交审核）。 */
+    @PostMapping("/posts/{id}/offline")
+    public Result<PostVO> offlineMyPost(@PathVariable Long id) {
+        return Result.ok(forumService.offlineMyPost(id));
+    }
+
+    /** 编辑自己已下架或被驳回的帖子（仅作者本人；保存后重新走 AI 审核/发布）。 */
+    @PutMapping("/posts/{id}")
+    public Result<PostVO> updateMyPost(@PathVariable Long id, @Valid @RequestBody PostCreateRequest req) {
+        return Result.ok(forumService.updateMyPost(id, req));
+    }
+
     /** 收藏（幂等，可重复发）。 */
     @PutMapping("/posts/{id}/favorite")
     public Result<Void> favorite(@PathVariable Long id) {

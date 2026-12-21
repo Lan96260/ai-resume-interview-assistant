@@ -111,6 +111,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import http from '@/api/request'
+import { openMarketJob } from '@/utils/jobNav'
 import { useUserStore } from '@/stores/user'
 import { fmtTime, esc } from '@/utils/format'
 
@@ -346,7 +347,7 @@ function mkJobCardMsg(m: any) {
 
 function sysJumpTo(linkType: string, linkId: number) {
   if (linkType === 'job' && linkId) {
-    router.push('/forum?view=market&job=' + linkId)
+    openMarketJob(router, linkId)
   } else if (linkType === 'post' && linkId) {
     router.push('/forum?view=list&post=' + linkId)
   } else {

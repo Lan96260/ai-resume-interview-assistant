@@ -19,8 +19,6 @@ public class UserVO {
     private String phone;
     private String status;
     private String auditStatus;
-    /** 密码哈希串（系统管理端用户管理展示用，仅在管理员接口填充） */
-    private String passwordHash;
     private java.time.LocalDateTime createdAt;
 
     public static UserVO from(User user) {
@@ -99,13 +97,6 @@ public class UserVO {
         return auditStatus;
     }
 
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
 
     public java.time.LocalDateTime getCreatedAt() {
         return createdAt;

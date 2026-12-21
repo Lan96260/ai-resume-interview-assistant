@@ -20,6 +20,22 @@
   --topbar-bg: rgba(255, 255, 255, 0.9);
   --mask: rgba(31, 42, 61, 0.45);
   color-scheme: light;
+  /* Element Plus 变量映射：随 --panel/--line/--text 等主题变量自动适配明暗 */
+  --el-color-primary: var(--accent);
+  --el-bg-color: var(--panel);
+  --el-bg-color-overlay: var(--panel);
+  --el-fill-color-blank: var(--panel);
+  --el-fill-color-light: var(--panel2);
+  --el-fill-color-lighter: var(--panel2);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-border-color-hover: var(--accent);
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--muted);
+  --el-border-radius-base: 8px;
 }
 [data-theme="dark"] {
   --bg: #0e141d;
@@ -67,6 +83,7 @@
 input[type="text"],
 input[type="password"],
 input[type="email"],
+input[type="number"],
 textarea,
 select {
   background: var(--panel);
@@ -93,6 +110,67 @@ label {
   font-size: 12px;
   color: var(--muted);
   margin: 12px 0 6px;
+}
+
+/* ===== Element Plus 输入/选择组件：统一圆角、聚焦光晕与明暗主题 ===== */
+.el-input,
+.el-textarea,
+.el-select {
+  --el-input-bg-color: var(--panel);
+  --el-input-text-color: var(--text);
+  --el-input-border-color: var(--line);
+  --el-input-hover-border-color: var(--accent);
+  --el-input-focus-border-color: var(--accent);
+  --el-input-placeholder-color: var(--muted);
+  --el-input-icon-color: var(--muted);
+  --el-input-clear-hover-color: var(--text);
+  --el-input-height: 36px;
+}
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  background-color: var(--panel);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--accent) inset, 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.el-input__inner,
+.el-textarea__inner {
+  color: var(--text);
+  font-size: 13px;
+}
+.el-input__inner::placeholder,
+.el-textarea__inner::placeholder {
+  color: var(--muted);
+  opacity: 0.9;
+}
+.el-input__clear,
+.el-input__password,
+.el-select__caret {
+  color: var(--muted);
+}
+.el-input__clear:hover {
+  color: var(--accent);
+}
+.el-select-dropdown__item {
+  color: var(--text);
+}
+.el-select-dropdown__item.is-hovering {
+  background-color: var(--panel2);
+}
+.el-select-dropdown__item.is-selected {
+  color: var(--accent);
+  font-weight: 600;
 }
 .row {
   display: flex;
@@ -921,24 +999,40 @@ table.tbl th {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
   text-align: left;
-  transition: all 0.15s;
+  box-shadow: none;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
 }
 .set-feature:hover {
   border-color: var(--accent);
+  background: var(--panel2);
+  opacity: 1;
 }
 .set-feature .sf-ico {
-  font-size: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: var(--panel2);
+  flex: none;
+}
+.set-feature .sf-txt {
+  display: grid;
+  gap: 2px;
 }
 .set-feature .sf-txt b {
   display: block;
   font-size: 13px;
+  font-weight: 600;
 }
 .set-feature .sf-txt i {
   font-style: normal;
@@ -947,11 +1041,27 @@ table.tbl th {
   display: block;
   margin-top: 2px;
 }
+/* 危险操作（注销账号）：覆盖 button.danger 的实心红底，保持浅底红字 */
+.set-feature.danger {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
 .set-feature.danger:hover {
   border-color: var(--danger);
+  background: rgba(229, 72, 77, 0.06);
+  opacity: 1;
+}
+.set-feature.danger .sf-ico {
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--danger);
 }
 .set-feature.danger .sf-txt b {
   color: var(--danger);
+}
+.set-feature.danger .sf-txt i {
+  color: var(--danger);
+  opacity: 0.75;
 }
 
 .hidden {
@@ -1180,6 +1290,124 @@ table.stats th {
 table.stats th {
   color: var(--muted);
   background: var(--panel2);
+}
+/* ===== 成本看板（模型成本构成） ===== */
+.stat-title {
+  margin-top: 14px;
+}
+.st-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.st-total {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.stats-models {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  .stats-models {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 460px) {
+  .stats-models {
+    grid-template-columns: 1fr;
+  }
+}
+.stat-card {
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.stat-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px rgba(31, 42, 61, 0.08);
+}
+.stat-card.is-summary {
+  background: var(--panel);
+}
+.sc-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sc-ico {
+  font-size: 14px;
+  line-height: 1;
+}
+.sc-name {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-tag {
+  flex: none;
+  font-size: 10px;
+  line-height: 1;
+  background: rgba(47, 124, 246, 0.1);
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.sc-pct {
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.sc-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+}
+.sc-amt {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.sc-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.sc-bar {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+  margin-top: 10px;
+  overflow: hidden;
+}
+.sc-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+.sc-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 8px;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.sc-foot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .room-top {
   display: flex;

@@ -10,7 +10,7 @@
       <div v-if="loading" style="text-align:center;color:var(--muted);font-size:13px;padding:24px;">加载中…</div>
       <div v-else-if="!sessions.length" class="empty">
         <span>还没有面试记录</span>
-        <button class="ghost sm" @click="$router.push('/room/demo')">去模拟面试 →</button>
+        <button class="ghost sm" @click="$router.push('/rooms/demo')">去模拟面试 →</button>
       </div>
       <div v-else style="display:grid;gap:10px;">
         <div

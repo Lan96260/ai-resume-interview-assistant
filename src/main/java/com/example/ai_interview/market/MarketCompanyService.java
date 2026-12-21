@@ -151,9 +151,12 @@ public class MarketCompanyService {
         User company = userMapper.selectById(uid);
         boolean changed = false;
         if (req.getCompanyName() != null && !req.getCompanyName().isBlank()) {
-            company.setCompanyName(req.getCompanyName().trim());
-            company.setNickname(req.getCompanyName().trim());
-            changed = true;
+            String name = req.getCompanyName().trim();
+            if (!java.util.Objects.equals(company.getCompanyName(), name)) {
+                company.setCompanyName(name);
+                company.setNickname(name);
+                changed = true;
+            }
         }
         if (req.getIndustryList() != null && !req.getIndustryList().isEmpty()) {
             if (req.getIndustryList().size() > 3) {
@@ -164,37 +167,53 @@ public class MarketCompanyService {
             if (uniq.isEmpty()) {
                 throw BizException.param("请至少选择 1 个行业");
             }
-            company.setIndustryList(toJson(uniq));
-            company.setIndustry(new ArrayList<>(uniq).get(0));
-            changed = true;
+            String newJson = toJson(uniq);
+            if (!java.util.Objects.equals(company.getIndustryList(), newJson)) {
+                company.setIndustryList(newJson);
+                company.setIndustry(new ArrayList<>(uniq).get(0));
+                changed = true;
+            }
         }
         if (req.getCompanyDesc() != null) {
-            company.setCompanyDesc(req.getCompanyDesc().trim());
-            changed = true;
+            String desc = req.getCompanyDesc().trim();
+            if (!java.util.Objects.equals(company.getCompanyDesc(), desc)) {
+                company.setCompanyDesc(desc);
+                changed = true;
+            }
         }
-        if (req.getAvatarColor() != null) {
+        if (req.getAvatarColor() != null && !java.util.Objects.equals(company.getAvatarColor(), req.getAvatarColor())) {
             company.setAvatarColor(req.getAvatarColor());
             changed = true;
         }
-        if (req.getAvatarUrl() != null) {
+        if (req.getAvatarUrl() != null && !java.util.Objects.equals(company.getAvatarUrl(), req.getAvatarUrl())) {
             company.setAvatarUrl(req.getAvatarUrl());
             changed = true;
         }
-        if (req.getBusinessLicenseUrl() != null) {
+        if (req.getBusinessLicenseUrl() != null
+                && !java.util.Objects.equals(company.getBusinessLicenseUrl(), req.getBusinessLicenseUrl())) {
             company.setBusinessLicenseUrl(req.getBusinessLicenseUrl());
             changed = true;
         }
         if (req.getContactName() != null) {
-            company.setContactName(req.getContactName().trim());
-            changed = true;
+            String contactName = req.getContactName().trim();
+            if (!java.util.Objects.equals(company.getContactName(), contactName)) {
+                company.setContactName(contactName);
+                changed = true;
+            }
         }
         if (req.getContactPhone() != null) {
-            company.setContactPhone(req.getContactPhone().trim());
-            changed = true;
+            String contactPhone = req.getContactPhone().trim();
+            if (!java.util.Objects.equals(company.getContactPhone(), contactPhone)) {
+                company.setContactPhone(contactPhone);
+                changed = true;
+            }
         }
-        company.setAuditStatus("pending");
-        company.setAuditReason(null);
-        userMapper.updateById(company);
+        // 仅当资料确有变更时才重新进入待审核；未变更的保存保留原审核状态
+        if (changed) {
+            company.setAuditStatus("pending");
+            company.setAuditReason(null);
+            userMapper.updateById(company);
+        }
         return company;
     }
 

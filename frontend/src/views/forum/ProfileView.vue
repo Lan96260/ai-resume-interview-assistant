@@ -138,8 +138,8 @@
               :key="s.id"
               class="issue-item fade-in"
               :data-orig="s.type === 'rewrite' ? s.originalText : ''"
-              @mouseover="sugHover($event)"
-              @mouseout="sugLeave"
+              @mouseenter="sugHover(s)"
+              @mouseleave="sugLeave"
             >
               <span v-if="s.status === 'accepted'" style="color:var(--accent);font-size:11px;">✅ 已采纳</span>
               <span v-else-if="s.status === 'rejected'" style="color:var(--muted);font-size:11px;">❌ 已拒绝</span>
@@ -191,7 +191,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http, { api } from '@/api/request'
@@ -393,30 +393,81 @@ function collapseWhitespace(raw: string) {
   }
   return { s, map }
 }
+
+/** 宽松折叠：忽略空白、换行、列表符号与常见标点，返回规范化串 + 每个字符对应的原文下标。
+ *  用于建议原文与简历正文因换行/分号/项目符号不同（如多行要点合并成一条建议）时的定位。 */
+function looseFold(raw: string) {
+  let s = ''
+  const map: number[] = []
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]
+    if (/[\s，,。.；;、：:！!？?\-—–·「」『』（）()【】\[\]“”"'‘’]/.test(c)) continue
+    s += c
+    map.push(i)
+  }
+  return { s, map }
+}
+
+/** 在简历原文中定位高亮片段，返回 [起始下标, 结束下标)，定位失败返回 null */
+function locateRange(raw: string, hl?: string): [number, number] | null {
+  const text = String(raw || '')
+  const h = String(hl || '').trim()
+  if (!text || !h) return null
+  // 1) 空白折叠后精确匹配
+  const { s, map } = collapseWhitespace(text)
+  const hs = collapseWhitespace(h).s
+  const idx = s.indexOf(hs)
+  if (idx >= 0) {
+    const last = idx + hs.length - 1
+    let start = idx
+    while (start <= last && map[start] < 0) start++
+    let end = last
+    while (end >= start && map[end] < 0) end--
+    if (start <= end) return [map[start], map[end] + 1]
+  }
+  // 2) 宽松匹配：忽略空白/列表符号/标点差异
+  const lr = looseFold(text)
+  const lh = looseFold(h).s
+  if (lh.length >= 2) {
+    const li = lr.s.indexOf(lh)
+    if (li >= 0) {
+      return [lr.map[li], lr.map[li + lh.length - 1] + 1]
+    }
+    // 3) 退化：取可命中的最长前缀（至少 8 字），尽量高亮已对应的前半段
+    const maxProbe = Math.min(lh.length, 40)
+    for (let len = maxProbe; len >= 8; len--) {
+      const p = lh.slice(0, len)
+      const k = lr.s.indexOf(p)
+      if (k >= 0) return [lr.map[k], lr.map[k + len - 1] + 1]
+    }
+  }
+  return null
+}
+
 function hlToHtml(raw: string, hl?: string): string {
   const text = String(raw || '')
-  if (!hl || !hl.trim()) return esc(text)
-  const { s, map } = collapseWhitespace(text)
-  const h = collapseWhitespace(String(hl)).s
-  let idx = s.indexOf(h)
-  if (idx < 0) {
-    const probe = h.slice(0, 12)
-    if (probe.length >= 3) idx = s.indexOf(probe)
-  }
-  if (idx < 0) return esc(text)
-  const last = idx + h.length - 1
-  let start = idx
-  while (start <= last && map[start] < 0) start++
-  let end = last
-  while (end >= start && map[end] < 0) end--
-  if (start > end) return esc(text)
-  const rawIdx = map[start]
-  const endIdx = Math.min(text.length, map[end] + 1)
+  const range = locateRange(text, hl)
+  if (!range) return esc(text)
+  const [rawIdx, endIdx] = range
   return (
     esc(text.slice(0, rawIdx)) +
     '<mark class="resume-hl">' + esc(text.slice(rawIdx, endIdx)) + '</mark>' +
     esc(text.slice(endIdx))
   )
+}
+
+/** 为建议挑选可在当前正文中定位的高亮文本：
+ *  优先原建议原文；若原文已被采纳/修改替换，则退回到修改后/建议文本（当前正文中对应片段） */
+function pickHlText(raw: string, s: any): string {
+  if (!raw || s.type !== 'rewrite') return ''
+  const cands: string[] = []
+  if (s.originalText) cands.push(s.originalText)
+  if (s.editedText) cands.push(s.editedText)
+  if (s.suggestedText) cands.push(s.suggestedText)
+  for (const c of cands) {
+    if (locateRange(raw, c)) return c
+  }
+  return cands[0] || ''
 }
 
 function renderResumeText(r: any, hlText?: string) {
@@ -437,12 +488,16 @@ function openResumeModal(id: number) {
   curCorrected.value = r.corrected === 1
   optOpen.value = false
   editOpen.value = false
+  hlActiveId.value = null
+  prevBodyScroll = null
   renderResumeText(r)
   modalOpen.value = true
   refreshSuggestions(id)
 }
 function closeResumeModal() {
   modalOpen.value = false
+  hlActiveId.value = null
+  prevBodyScroll = null
   if (optAbort) {
     optAbort.abort()
     optAbort = null
@@ -625,27 +680,43 @@ function diffNoChange(s: any): boolean {
   return diffHtml(s.originalText, s.suggestedText).noChange
 }
 
-/** 悬浮高亮：在正文中定位原文片段 */
-function sugHover(evt: Event) {
-  const el = evt.currentTarget as HTMLElement
-  const orig = el.dataset.orig
-  const r = meResumes.find((x) => x.id === curResumeId.value)
-  const body = resumeBodyEl.value
-  if (!r || !body || !orig) return
-  prevBodyScroll = body.scrollTop
-  renderResumeText(r, orig)
-  const mk = body.querySelector('.resume-hl') as HTMLElement | null
-  if (mk) mk.scrollIntoView({ block: 'center', behavior: 'smooth' })
-}
-function sugLeave() {
+/** 悬浮高亮：在正文中定位对应片段；等 DOM 更新后再滚动到高亮处（否则取不到 <mark>） */
+const hlActiveId = ref<string | null>(null)
+async function sugHover(s: any) {
+  if (!s || s.type !== 'rewrite') return
+  const key = String(s.id)
+  if (hlActiveId.value === key) return
   const r = meResumes.find((x) => x.id === curResumeId.value)
   const body = resumeBodyEl.value
   if (!r || !body) return
-  renderResumeText(r)
-  if (prevBodyScroll != null) {
-    body.scrollTop = prevBodyScroll
-    prevBodyScroll = null
+  if (hlActiveId.value == null && prevBodyScroll == null) prevBodyScroll = body.scrollTop
+  hlActiveId.value = key
+  const hl = pickHlText(r.rawText || '', s)
+  if (!hl) return
+  renderResumeText(r, hl)
+  await nextTick()
+  if (hlActiveId.value !== key) return
+  const bodyEl = resumeBodyEl.value
+  const mk = bodyEl?.querySelector('.resume-hl') as HTMLElement | null
+  if (bodyEl && mk && mk.isConnected) {
+    const br = bodyEl.getBoundingClientRect()
+    const mr = mk.getBoundingClientRect()
+    if (mr.height > 0) {
+      bodyEl.scrollTop += (mr.top + mr.height / 2) - (br.top + br.height / 2)
+    }
   }
+}
+async function sugLeave() {
+  if (hlActiveId.value == null) return
+  hlActiveId.value = null
+  const r = meResumes.find((x) => x.id === curResumeId.value)
+  if (r) renderResumeText(r)
+  await nextTick()
+  // 已直接切到另一条建议：保留进入时的基准滚动位置，交由新的悬浮态继续使用
+  if (hlActiveId.value != null) return
+  const target = prevBodyScroll
+  prevBodyScroll = null
+  if (target != null && resumeBodyEl.value) resumeBodyEl.value.scrollTop = target
 }
 
 /** 采纳 / 拒绝 / 编辑建议 */

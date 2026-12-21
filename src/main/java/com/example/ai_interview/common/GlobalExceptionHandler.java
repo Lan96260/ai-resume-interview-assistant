@@ -11,7 +11,11 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -79,6 +83,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public Result<Void> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException e) {
         return Result.error(ErrorCodes.PARAM_ERROR, "不支持的 Content-Type: " + e.getContentType());
+    }
+
+    /** 数据库写入长度/约束冲突：转为参数错误，避免 500 */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public Result<Void> handleDataIntegrity(DataIntegrityViolationException e) {
+        log.warn("data integrity violation: {}", e.getMostSpecificCause().getMessage());
+        return Result.error(ErrorCodes.PARAM_ERROR, "提交内容长度或格式不符合要求");
+    }
+
+    /** 静态资源或接口路径不存在：返回真实 404，避免落入兜底 500 日志 */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Result<Void>> handleNoResource(NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.error(ErrorCodes.NOT_FOUND, "资源不存在"));
     }
 
     /** 兜底：未被识别的运行时异常 */

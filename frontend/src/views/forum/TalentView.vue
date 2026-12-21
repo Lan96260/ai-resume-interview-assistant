@@ -45,16 +45,29 @@
     </div>
 
     <!-- 候选人详情弹窗 -->
-    <div v-if="detOpen" class="modal-mask">
-      <div class="modal">
+    <div v-if="detOpen" class="modal-mask" @click.self="detOpen = false">
+      <div class="modal modal-wide">
+        <div class="detail-head" style="margin-bottom:12px;">
+          <span class="back-link" @click="detOpen = false">← 返回</span>
+          <h3 style="margin:0;">求职者详情</h3>
+          <div class="row" style="gap:6px;margin-left:auto;">
+            <button class="ghost sm" @click="toggleFavFromModal">{{ detFavorited ? '⭐ 已收藏' : '☆ 收藏' }}</button>
+            <button class="sm" @click="openInvite(detCandidate.id)">✉️ 发邀请</button>
+            <button v-if="detBlacklisted" class="ghost sm" @click="removeFromBlacklist">✅ 移出黑名单</button>
+            <button v-else class="ghost sm danger" @click="addToBlacklist">🖤 加入黑名单</button>
+          </div>
+        </div>
         <div class="detail-head" style="margin-bottom:12px;">
           <div class="row" style="gap:10px;">
             <span class="logo" :style="{ background: 'var(--' + (detCandidate.avatarColor || 'accent') + ')' }">{{ logoText(detCandidate.nickname || detCandidate.phone) }}</span>
             <div>
-              <div class="detail-title" style="font-size:17px;">{{ detCandidate.nickname || '求职者' }}</div>
+              <div class="detail-title" style="font-size:17px;">{{ detCandidate.nickname || '求职者' }}<span v-if="detBlacklisted" style="font-size:11px;color:var(--danger);"> 🖤 黑名单</span></div>
               <div class="meta" style="font-size:12px;color:var(--muted);">{{ detFavorited ? '已被你收藏 ⭐' : '未收藏' }}</div>
             </div>
           </div>
+        </div>
+        <div v-if="detCandidate.phone" class="meta" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          <span>📱 {{ detCandidate.phone }}</span>
         </div>
         <div class="meta" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
           <span>🏫 {{ detCandidate.school || '未填写学校' }}</span>
@@ -92,7 +105,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '@/api/request'
 import { useUserStore } from '@/stores/user'
 import { fmtTime, esc } from '@/utils/format'
@@ -110,6 +123,7 @@ const loading = ref(false)
 const detOpen = ref(false)
 const detCandidate = ref<any>({})
 const detFavorited = ref(false)
+const detBlacklisted = ref(false)
 const detAppliedJobs = ref(0)
 
 const inviteOpen = ref(false)
@@ -165,8 +179,55 @@ async function openCandidate(id: number) {
     const d = await http.get('/market/company/talent-market/' + id)
     detCandidate.value = d.candidate || {}
     detFavorited.value = !!d.favorited
+    detBlacklisted.value = !!d.blacklisted
     detAppliedJobs.value = d.appliedJobs || 0
     detOpen.value = true
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+async function toggleFavFromModal() {
+  const id = detCandidate.value && detCandidate.value.id
+  if (!id) return
+  try {
+    const on = await http.post('/market/company/candidate-favorites/' + id + '/toggle')
+    detFavorited.value = !!on
+    ElMessage.success(on ? '已收藏该候选人 ⭐' : '已取消收藏')
+    load(page.value)
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+async function addToBlacklist() {
+  const id = detCandidate.value && detCandidate.value.id
+  if (!id) return
+  try {
+    await ElMessageBox.confirm('确定将该求职者加入黑名单？加入后其信息将不再出现在本企业的人才市场中。', '加入黑名单', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch (e) {
+    return
+  }
+  try {
+    await http.post('/market/company/talent-market/' + id + '/blacklist')
+    ElMessage.success('已加入黑名单 🖤')
+    detBlacklisted.value = true
+    detOpen.value = false
+    load(page.value)
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  }
+}
+async function removeFromBlacklist() {
+  const id = detCandidate.value && detCandidate.value.id
+  if (!id) return
+  try {
+    await http.post('/market/company/blacklist/remove', [id])
+    ElMessage.success('已移出黑名单')
+    detBlacklisted.value = false
+    load(page.value)
   } catch (e: any) {
     ElMessage.error(e.message)
   }

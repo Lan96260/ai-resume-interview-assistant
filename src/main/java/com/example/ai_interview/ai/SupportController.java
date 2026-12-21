@@ -1,5 +1,10 @@
 package com.example.ai_interview.ai;
 
+import com.example.ai_interview.common.BizException;
+import com.example.ai_interview.common.InMemoryRateLimiter;
+import com.example.ai_interview.common.RequestUtils;
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,15 +27,25 @@ public class SupportController {
     private static final int MAX_CONTENT_LEN = 4000;
 
     private final SupportService supportService;
+    private final InMemoryRateLimiter rateLimiter;
 
-    public SupportController(SupportService supportService) {
+    public SupportController(SupportService supportService, InMemoryRateLimiter rateLimiter) {
         this.supportService = supportService;
+        this.rateLimiter = rateLimiter;
     }
 
     /** SSE 流式客服会话：首次打开主动问候，后续携带 messages 上下文续聊 */
     @PostMapping(produces = "text/event-stream")
-    public SseEmitter chat(@RequestBody(required = false) Map<String, Object> body) {
-        List<?> raw = body == null ? List.of() : (List<?>) body.getOrDefault("messages", List.of());
+    public SseEmitter chat(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
+        String ip = RequestUtils.clientIp(request);
+        if (!rateLimiter.tryAcquire("support:chat:" + ip, 20, 60_000L)) {
+            throw BizException.tooMany("客服请求过于频繁，请稍后再试");
+        }
+        Object rawMessages = body == null ? null : body.get("messages");
+        if (rawMessages != null && !(rawMessages instanceof List)) {
+            throw BizException.param("messages 必须为数组");
+        }
+        List<?> raw = rawMessages == null ? List.of() : (List<?>) rawMessages;
         List<SupportMessage> messages = raw.stream()
                 .limit(MAX_MESSAGES)
                 .filter(item -> item instanceof Map)

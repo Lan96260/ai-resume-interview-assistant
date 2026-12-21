@@ -32,6 +32,10 @@ public class BizException extends RuntimeException implements ErrorCodeHolder {
         return new BizException(ErrorCodes.MODEL_ERROR, message);
     }
 
+    public static BizException tooMany(String message) {
+        return new BizException(ErrorCodes.RATE_LIMITED, message);
+    }
+
     @Override
     public int getCode() {
         return code;

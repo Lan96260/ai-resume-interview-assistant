@@ -1,5 +1,8 @@
 package com.example.ai_interview.auth;
 
+import com.example.ai_interview.common.RequestUtils;
+import jakarta.servlet.http.HttpServletRequest;
+
 import com.example.ai_interview.common.Result;
 import com.example.ai_interview.common.UserContext;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,8 +32,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public Result<AuthService.LoginResult> login(@Valid @RequestBody LoginRequest req) {
-        return Result.ok(authService.login(req));
+    public Result<AuthService.LoginResult> login(@Valid @RequestBody LoginRequest req, HttpServletRequest request) {
+        return Result.ok(authService.login(req, RequestUtils.clientIp(request)));
     }
 
     @GetMapping("/me")

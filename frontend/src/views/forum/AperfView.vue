@@ -87,8 +87,20 @@ function gaugeColor(v: number, soft: number, hard: number) {
   return v >= hard ? 'var(--danger)' : v >= soft ? 'var(--warn)' : 'var(--accent)'
 }
 
+function stopPolling() {
+  if (timer) clearInterval(timer)
+  timer = null
+}
+
+let lastErrToastAt = 0
+function isAdmin() {
+  return !!userStore.user && userStore.user.role === 'admin'
+}
+
 async function renderDash() {
   if (!userStore.token) return
+  // 仅管理员可查看：非管理员不轮询，避免产生无意义的 403 提示
+  if (!isAdmin()) { stopPolling(); return }
   try {
     const t0 = performance.now()
     await http.get('/admin/ping')
@@ -112,18 +124,28 @@ async function renderDash() {
     await nextTick()
     renderMultiLineChart(linesEl.value, legendEl.value, aperfHist)
   } catch (e: any) {
-    ElMessage.error('性能指标获取失败：' + (e.message || e))
+    const msg = String(e?.message || e || '')
+    // 权限不足（被后端判定非管理员）：停止轮询且不反复弹错
+    if (!isAdmin() || msg.includes('仅管理员')) { stopPolling(); return }
+    // 同一条错误 15 秒内只提示一次，避免每 5 秒轮询刷屏
+    const now = Date.now()
+    if (now - lastErrToastAt > 15000) {
+      lastErrToastAt = now
+      ElMessage.error('性能指标获取失败：' + msg)
+    }
   }
 }
 
+let disposed = false
 onMounted(async () => {
   await renderDash()
+  if (disposed || !isAdmin()) return
   if (timer) clearInterval(timer)
   timer = setInterval(renderDash, 5000)
 })
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
-  timer = null
+  disposed = true
+  stopPolling()
 })
 defineExpose({ refresh: renderDash })
 </script>

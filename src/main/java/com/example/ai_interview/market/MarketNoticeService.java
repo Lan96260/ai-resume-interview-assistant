@@ -124,22 +124,18 @@ public class MarketNoticeService {
     /** 系统消息未读数。 */
     public long systemUnread() {
         Long uid = requireLogin();
-        return systemMessageMapper.selectCount(Wrappers.<MarketSystemMessage>lambdaQuery()
-                .eq(MarketSystemMessage::getUserId, uid)
-                .eq(MarketSystemMessage::isRead, false));
+        return systemMessageMapper.selectCount(Wrappers.<MarketSystemMessage>query()
+                .eq("user_id", uid)
+                .eq("is_read", false));
     }
 
     /** 标记全部系统消息已读。 */
     public void markSystemRead() {
         Long uid = requireLogin();
-        List<MarketSystemMessage> list = systemMessageMapper.selectList(
-                Wrappers.<MarketSystemMessage>lambdaQuery()
-                        .eq(MarketSystemMessage::getUserId, uid)
-                        .eq(MarketSystemMessage::isRead, false));
-        for (MarketSystemMessage m : list) {
-            m.setRead(true);
-            systemMessageMapper.updateById(m);
-        }
+        systemMessageMapper.update(null, Wrappers.<MarketSystemMessage>update()
+                .eq("user_id", uid)
+                .eq("is_read", false)
+                .set("is_read", true));
     }
 
     // ---------- 官方会话（管理员 ↔ 用户） ----------
