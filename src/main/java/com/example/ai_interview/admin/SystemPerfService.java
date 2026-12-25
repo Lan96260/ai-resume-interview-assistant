@@ -1,12 +1,16 @@
 package com.example.ai_interview.admin;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +20,9 @@ import java.util.Map;
  * 通过 PowerShell 性能计数器读取真实 CPU / GPU / 内存 / 磁盘 I/O，
  * 并基于 site_visit 记录统计近 10 分钟"在线连接数"。结果做短 TTL 缓存，
  * 避免性能看板每 5 秒轮询时重复拉起 Powershell 进程。
+ * <p>
+ * 采样历史：后台定时每 5s 采样一次并写入内存环形缓冲（保留最近 10 分钟=120 点），
+ * 前端进入性能看板时先拉取 history 初始化曲线，离开页面再进入不再从零开始。
  */
 @Service
 public class SystemPerfService {
@@ -24,6 +31,8 @@ public class SystemPerfService {
     private static final long SAMPLE_TTL_MS = 2500;
     /** 硬件信息基本不变，缓存 1 天 */
     private static final long HW_TTL_MS = 24L * 3600 * 1000;
+    /** 采样历史保留点数：5s 一点，保留约 10 分钟 */
+    private static final int HISTORY_CAP = 120;
 
     private final SiteVisitLogMapper siteVisitLogMapper;
 
@@ -32,6 +41,14 @@ public class SystemPerfService {
     private volatile Map<String, Object> cachedHw = null;
     private volatile long hwAt = 0L;
     private final Object lock = new Object();
+
+    /** 单个采样点（时间毫秒 + 各项指标） */
+    public record PerfPoint(long t, double cpu, double gpu, double mem, double disk, long online) {
+    }
+
+    /** 采样历史环形缓冲，最多 HISTORY_CAP 个点 */
+    private final Deque<PerfPoint> history = new ArrayDeque<>(HISTORY_CAP);
+    private final Object historyLock = new Object();
 
     public SystemPerfService(SiteVisitLogMapper siteVisitLogMapper) {
         this.siteVisitLogMapper = siteVisitLogMapper;
@@ -46,16 +63,60 @@ public class SystemPerfService {
         return body;
     }
 
-    /** CPU / GPU / 内存 / 磁盘采样（短 TTL 缓存）。 */
+    /** 后台定时采样（无论是否有人打开看板都在记录），采样点进入历史缓冲。 */
+    @Scheduled(fixedDelay = 5000)
+    public void collectPoint() {
+        try {
+            Map<String, Object> s = sample(true);
+            PerfPoint p = new PerfPoint(System.currentTimeMillis(),
+                    ((Number) s.getOrDefault("cpu", 0)).doubleValue(),
+                    ((Number) s.getOrDefault("gpu", 0)).doubleValue(),
+                    ((Number) s.getOrDefault("mem", 0)).doubleValue(),
+                    ((Number) s.getOrDefault("disk", 0)).doubleValue(),
+                    onlineCount());
+            synchronized (historyLock) {
+                history.addLast(p);
+                if (history.size() > HISTORY_CAP) {
+                    history.removeFirst();
+                }
+            }
+        } catch (Exception ignored) {
+            // 采样/入库失败不影响看板进程
+        }
+    }
+
+    /** 最近的历史采样点（正序），供前端初始化曲线。 */
+    public List<Map<String, Object>> history() {
+        synchronized (historyLock) {
+            List<Map<String, Object>> out = new ArrayList<>(history.size());
+            for (PerfPoint p : history) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("t", p.t());
+                m.put("cpu", p.cpu());
+                m.put("gpu", p.gpu());
+                m.put("mem", p.mem());
+                m.put("disk", p.disk());
+                m.put("online", p.online());
+                out.add(m);
+            }
+            return out;
+        }
+    }
+
+    /** CPU / GPU / 内存 / 磁盘采样（短 TTL 缓存；force=true 时绕过缓存强制刷新）。 */
     private Map<String, Object> sample() {
+        return sample(false);
+    }
+
+    private Map<String, Object> sample(boolean force) {
         long now = System.currentTimeMillis();
         Map<String, Object> cached = cachedSample;
-        if (cached != null && now - sampleAt < SAMPLE_TTL_MS) {
+        if (!force && cached != null && now - sampleAt < SAMPLE_TTL_MS) {
             return cached;
         }
         synchronized (lock) {
             now = System.currentTimeMillis();
-            if (cachedSample != null && now - sampleAt < SAMPLE_TTL_MS) {
+            if (!force && cachedSample != null && now - sampleAt < SAMPLE_TTL_MS) {
                 return cachedSample;
             }
             Map<String, Object> out = new LinkedHashMap<>();
@@ -162,8 +223,12 @@ public class SystemPerfService {
             + "function C($path, $n) { try { $c = Get-Counter $path -MaxSamples $n -ErrorAction Stop; "
             + "return $c.CounterSamples[($c.CounterSamples.Count - 1)].CookedValue } catch { return -1 } }; "
             + "$cpu = C '\\Processor(_Total)\\% Processor Time' 2; "
-            + "$mem = C '\\Memory\\% Committed Bytes In Use' 1; "
-            + "$disk = C '\\PhysicalDisk(_Total)\\% Disk Time' 2; "
+            + "$osM = Get-CimInstance Win32_OperatingSystem; "
+            + "$totalKb = [double]$osM.TotalVisibleMemorySize; "
+            + "$freeKb = [double]$osM.FreePhysicalMemory; "
+            + "$mem = if ($totalKb -gt 0) { (($totalKb - $freeKb) / $totalKb) * 100 } else { -1 }; "
+            + "$idle = C '\\PhysicalDisk(_Total)\\% Idle Time' 2; "
+            + "$disk = if ($idle -ge 0) { 100 - $idle } else { 0 }; "
             + "$gpu = 0; "
             + "try { $g = Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -MaxSamples 2 -ErrorAction Stop; "
             + "$vals = @($g.CounterSamples | Where-Object { $_.CookedValue -ge 0 } | ForEach-Object { $_.CookedValue }); "

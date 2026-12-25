@@ -72,6 +72,7 @@ const linesEl = ref<HTMLElement | null>(null)
 const legendEl = ref<HTMLElement | null>(null)
 
 let aperfHist: PerfSample[] = []
+let aperfHistSeeded = false
 let mkAperfHw = ''
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -119,6 +120,27 @@ async function renderDash() {
     mkAperfHw = (hw.cpuName || '未知 CPU') + ' · ' + (hw.cores ? hw.cores + ' 核' : '') + ' · '
       + (hw.gpuName || '未知 GPU') + ' · ' + (hw.ramGb ? +hw.ramGb + ' GB 内存' : '') + ' · '
       + (hw.os || '未知系统')
+    if (!aperfHistSeeded) {
+      try {
+        const hist = await http.get('/admin/perf/history')
+        if (Array.isArray(hist) && hist.length) {
+          aperfHist = hist.map((p: any) => ({
+            t: new Date(p.t),
+            cpu: p.cpu,
+            gpu: p.gpu,
+            mem: p.mem,
+            disk: p.disk,
+            net: 0,
+            online: p.online
+          }))
+          if (aperfHist.length > 120) aperfHist = aperfHist.slice(-120)
+        }
+      } catch (e) {
+        // 历史加载失败不阻塞首帧采样，后续轮询会继续累积
+      } finally {
+        aperfHistSeeded = true
+      }
+    }
     aperfHist.push({ t: now, cpu: d.cpu, gpu: d.gpu, mem: d.mem, disk: d.disk, net: netMs, online })
     if (aperfHist.length > 120) aperfHist.shift()
     await nextTick()

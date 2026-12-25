@@ -115,6 +115,13 @@ public class AdminController {
         return Result.ok(systemPerfService.snapshot());
     }
 
+    /** 最近约 10 分钟的采样历史（正序），前端进入看板时用其初始化曲线，避免从零开始。 */
+    @GetMapping("/perf/history")
+    public Result<List<Map<String, Object>>> perfHistory() {
+        adminGuard.requireAdmin();
+        return Result.ok(systemPerfService.history());
+    }
+
     /** 极轻量探活接口：前端用其往返耗时作为「网络延迟」，避免把 PowerShell 采样耗时算进延迟 */
     @GetMapping("/ping")
     public Result<Map<String, Object>> ping() {

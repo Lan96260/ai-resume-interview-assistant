@@ -47,9 +47,10 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/support/chat/**",
                         "/health",
                         "/actuator/**");
-        // 页面访问量统计：只记录静态 HTML 页面加载
+        // 页面访问量统计：SPA 前端首页请求 "/" 会 forward 到 /index.html，
+        // 需同时匹配两个入口路径，否则 site_visit 永远没有记录（在线连接数恒为 0）
         registry.addInterceptor(visitLogInterceptor)
-                .addPathPatterns("/*.html")
+                .addPathPatterns("/", "/index.html", "/*.html")
                 .excludePathPatterns("/api/**", "/files/**");
     }
 
